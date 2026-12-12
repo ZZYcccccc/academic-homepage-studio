@@ -1,16 +1,20 @@
 # Academic Homepage Studio
 
-**English** · [简体中文](README.zh-CN.md) · [User guide](docs/guide.en.md) · [MIT license](LICENSE)
+[![Version 1.0.0](docs/images/badge-version.svg)](docs/releases/v1.0.0.md) [![Node.js 22 or later](docs/images/badge-node.svg)](https://nodejs.org/) [![MIT license](docs/images/badge-license.svg)](LICENSE)
 
-Build a personal academic website in English and Chinese. Edit your profile, papers and course materials on your computer, preview both languages, then export a static site for GitHub Pages.
+**English** · [简体中文](README.zh-CN.md) · [User guide](docs/guide.en.md)
 
-![A desktop profile in English next to the Chinese resource library on a phone in dark mode](docs/images/overview-en.png)
+Build a personal academic website in English and Chinese. Edit your profile, papers and course materials locally, preview both languages, then export a static site for GitHub Pages.
+
+**[Explore the live demo ↗](https://zzycccccc.github.io/academic-homepage-studio/)** · [Use this template](https://github.com/ZZYcccccc/academic-homepage-studio/generate) · [Download ZIP](https://github.com/ZZYcccccc/academic-homepage-studio/archive/refs/heads/main.zip)
+
+[![A desktop profile in English next to the Chinese resource library on a phone in dark mode](docs/images/overview-en.png)](https://zzycccccc.github.io/academic-homepage-studio/)
 
 *The profile, papers and CV are examples. The social icons point to platform homepages until you add your own links.*
 
 ## Try the template
 
-Download and extract the repository, then open `index.html` in a browser. Try switching languages, searching for a paper or downloading the sample CV. The site works offline.
+Visit [Research](https://zzycccccc.github.io/academic-homepage-studio/#research) to filter papers, or [Resources](https://zzycccccc.github.io/academic-homepage-studio/#resources) to download the sample CV. To browse offline, extract the ZIP and open `index.html`.
 
 To edit with forms, install [Node.js](https://nodejs.org/) 22 or later. The editor runs locally and uses only built-in Node.js modules. Its controls are in Chinese, with [English instructions for each section](docs/guide.en.md#find-a-setting-or-section).
 
@@ -20,7 +24,7 @@ To edit with forms, install [Node.js](https://nodejs.org/) 22 or later. The edit
 | Windows | Double-click `启动编辑.bat` |
 | Linux | Run `sh 启动编辑.sh` in the project folder |
 
-On any platform you can also run `node tools/launch.mjs` from the project folder. Keep the terminal open. If the browser doesn’t open automatically, use the address printed in the terminal.
+On any platform you can also run `node tools/launch.mjs` from the project folder, including when a ZIP extractor drops executable permissions. Keep the terminal open. If the browser doesn’t open automatically, use the address printed in the terminal.
 
 ## Make it yours
 

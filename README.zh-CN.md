@@ -1,16 +1,20 @@
 # Academic Homepage Studio
 
-[English](README.md) · **简体中文** · [使用指南](docs/guide.zh-CN.md) · [MIT 许可](LICENSE)
+[![版本 1.0.0](docs/images/badge-version.svg)](docs/releases/v1.0.0.md) [![Node.js 22 及以上](docs/images/badge-node.svg)](https://nodejs.org/) [![MIT 许可](docs/images/badge-license.svg)](LICENSE)
+
+[English](README.md) · **简体中文** · [使用指南](docs/guide.zh-CN.md)
 
 用中文表单制作中英双语学术主页。在电脑上管理个人资料、论文、课程和简历，实时预览手机与电脑上的效果，最后导出可发布到 GitHub Pages 的静态网站。
 
-![电脑端中文学术主页和手机端深色英文资源页](docs/images/overview-zh-CN.png)
+**[查看在线演示 ↗](https://zzycccccc.github.io/academic-homepage-studio/)** · [使用此模板](https://github.com/ZZYcccccc/academic-homepage-studio/generate) · [下载完整模板](https://github.com/ZZYcccccc/academic-homepage-studio/archive/refs/heads/main.zip)
+
+[![电脑端中文学术主页和手机端深色英文资源页](docs/images/overview-zh-CN.png)](https://zzycccccc.github.io/academic-homepage-studio/)
 
 *截图中的人物、论文和简历均为示例。社交图标默认指向各平台首页，请换成自己的个人链接。*
 
 ## 先试用
 
-下载并解压仓库，双击 `index.html` 就能离线浏览。可以先切换语言、搜索论文，或从资源页下载示例简历。
+可以先去[研究页](https://zzycccccc.github.io/academic-homepage-studio/#research)筛选论文，或从[资源页](https://zzycccccc.github.io/academic-homepage-studio/#resources)下载示例简历。想离线浏览时，解压完整模板，双击 `index.html` 即可。
 
 使用表单编辑时，先安装 [Node.js](https://nodejs.org/) 22 或更高版本。编辑器只在本机运行，无需安装其他依赖。
 
@@ -20,7 +24,7 @@
 | Windows | 双击 `启动编辑.bat` |
 | Linux | 在项目目录运行 `sh 启动编辑.sh` |
 
-三种系统也可以在项目目录运行 `node tools/launch.mjs`。编辑时请保持终端窗口打开。如果浏览器没有自动弹出，请打开终端里显示的管理地址。
+如果解压后启动文件缺少执行权限，或想直接用终端启动，三种系统都可以在项目目录运行 `node tools/launch.mjs`。编辑时请保持终端窗口打开。如果浏览器没有自动弹出，请打开终端里显示的管理地址。
 
 ## 换成自己的资料
 
