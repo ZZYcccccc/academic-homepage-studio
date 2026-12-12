@@ -1,0 +1,78 @@
+name: Publish Academic Homepage Studio v1.0.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-v1.0.0.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    if: github.repository == 'ZZYcccccc/academic-homepage-studio' && github.event.before == 'f971938f94900a0a0cfed54ee3e96966c0635ef6'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the approved source without this workflow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f971938f94900a0a0cfed54ee3e96966c0635ef6
+          persist-credentials: false
+      - name: Use Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Run tests, package both editions and verify their checksums
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = 'f971938f94900a0a0cfed54ee3e96966c0635ef6'
+          set -euo pipefail
+          test -x ./启动编辑.command
+          test -x ./启动编辑.sh
+          node --test
+          python3 - <<'PY'
+          from pathlib import Path
+          from subprocess import check_output
+          from zipfile import ZipFile, ZipInfo
+          names = sorted(check_output(['git', 'ls-files', '-z']).decode().strip('\0').split('\0'))
+          assert len(names) == 50
+          with ZipFile('academic-homepage-studio-v1.0.0.zip', 'w') as archive:
+              for name in names:
+                  file = Path(name)
+                  assert file.is_file() and not file.is_symlink()
+                  assert not any(part in ['.git','.github','.homepage-backups','.DS_Store'] for part in file.parts)
+                  item = ZipInfo('academic-homepage-studio-v1.0.0/' + name, date_time=(2026,12,12,0,0,0))
+                  item.create_system = 3
+                  item.external_attr = (0o100755 if file.stat().st_mode & 0o111 else 0o100644) << 16
+                  archive.writestr(item, file.read_bytes())
+          PY
+          node --input-type=module <<'NODE'
+          import { createWriteStream } from 'node:fs'
+          import { strict as assert } from 'node:assert'
+          import { exampleDraft } from './tools/store.mjs'
+          import { exportSite } from './tools/export.mjs'
+          const {data,files} = exampleDraft()
+          assert.deepEqual(files, {})
+          data.profile.settings = {language:'en', theme:'light', hidden:[], ...data.profile.settings}
+          const output = createWriteStream('academic-homepage-studio-site-v1.0.0.zip')
+          output.writeHead = status => assert.equal(status,200)
+          await exportSite(output, data)
+          NODE
+          unzip -tq 'academic-homepage-studio-v1.0.0.zip'
+          unzip -tq 'academic-homepage-studio-site-v1.0.0.zip'
+          sha256sum --check <<'SUMS'
+          68deb9cf481dc035208d9baa04f08cd3c1f03c53c33b524c6d966c97604ae1da  academic-homepage-studio-v1.0.0.zip
+          f127c4a39c19a9ef5de16ef5af0f98ef206bec647f2db4668f1ac44d2857d745  academic-homepage-studio-site-v1.0.0.zip
+          SUMS
+      - name: Publish the release with both verified ZIP files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release create v1.0.0 \
+            --repo 'ZZYcccccc/academic-homepage-studio' \
+            --target 'f971938f94900a0a0cfed54ee3e96966c0635ef6' \
+            --title 'Academic Homepage Studio v1.0.0' \
+            --notes-file docs/releases/v1.0.0.md \
+            academic-homepage-studio-v1.0.0.zip academic-homepage-studio-site-v1.0.0.zip
