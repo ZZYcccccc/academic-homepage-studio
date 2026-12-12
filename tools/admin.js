@@ -407,6 +407,7 @@
     $("#save").disabled = !dirty || !!operation;
     $("#discard").disabled = !dirty || !!operation;
     $("#export").disabled = !!operation;
+    $("#publish").disabled = $("#publish-settings").disabled = !!operation;
     $("#fields").inert = !!operation || document.body.classList.contains("expanded");
     const status = $("#status");
     status.textContent = operation || (dirty ? "有未保存的修改" : message || "已与本机同步");
@@ -639,6 +640,7 @@
   };
   new ResizeObserver(sizePreview).observe(stage);
   window.addEventListener("keydown", event => {
+    if ($("#github").open) return;
     if (event.key === "Escape") {
       menu(false);
       expand(false);
@@ -649,7 +651,7 @@
     }
   });
   window.addEventListener("beforeunload", event => {
-    if (!dirty) return;
+    if (!dirty && !operation) return;
     event.preventDefault();
     event.returnValue = "";
   });
@@ -858,6 +860,193 @@
 
   $("#export").onclick = downloadSite;
   $("#save").onclick = save;
+
+  const github = $("#github");
+  const secret = $("#github-token");
+  let publishAfterConnect = false;
+  const repository = $("#github-repository");
+  let target = {};
+  let confirmedHead;
+  const grantUrl = $("#github-grant").href;
+  function updateGrant() {
+    const name = repository.value.trim().replace(/^https:\/\/github\.com\//i, "")
+      .replace(/\/$/, "").replace(/\.git$/i, "");
+    const grant = new URL(grantUrl);
+    const valid = /^[a-z\d-]+\/[a-z\d_.-]+$/i.test(name);
+    if (valid) grant.searchParams.set("target_name", name.split("/")[0]);
+    $("#github-selection").textContent = valid ? name : "你的主页仓库";
+    $("#github-grant").href = grant.href;
+  }
+  repository.oninput = updateGrant;
+  const githubMessages = {
+    invalid_repository: "请输入“用户名/仓库名”，或粘贴 https://github.com/ 开头的仓库首页网址。",
+    github_public: "请选择一个已启用、未归档的公开主页仓库。",
+    github_format: "此发布工具支持 GitHub 默认的 SHA-1 仓库。请检查目标仓库的哈希算法。",
+    target_changed: "仓库或默认分支已变化，已停止发布。请在发布设置中核对目标并重新连接。",
+    disconnect_first: "切换仓库前，请先在 GitHub 发布设置中断开原来的连接。",
+    github_token: "请粘贴以 github_pat_ 开头的细粒度令牌。",
+    github_auth: "令牌无效或已过期。请重新连接 GitHub。",
+    github_permission: "GitHub 拒绝访问。请核对个人主页仓库和 Contents 读写权限。",
+    github_limit: "GitHub 暂时限制了访问频率，请稍后重试。",
+    github_network: "未能确认 GitHub 的响应。请检查网络后重试，重复发布相同内容不会创建新提交。",
+    github_response: "未能确认 GitHub 是否已更新。请查看仓库和部署记录后重试。",
+    keychain_error: "无法使用 Mac 钥匙串。可以取消勾选，改为只在本次编辑期间连接。",
+    remote_changed: "GitHub 上有其他修改，已停止发布。请先核对并合并线上修改，避免覆盖。",
+    incomplete_tree: "无法取得完整的线上文件清单，已停止发布。",
+    publish_state: "本机发布记录无法读取，已停止发布。请检查 .homepage-publish.json。",
+    publish_state_write: "本机发布记录未能保存。请检查文件夹写入权限和 GitHub 仓库状态后重试。",
+    publish_busy: "另一个窗口正在操作 GitHub，请稍后重试。",
+    missing_asset: "找不到需要公开的附件，请检查头像、论文和资源文件。",
+    not_found: "请重新启动本机编辑器，再打开管理后台。"
+  };
+  function githubView(title, message, setup = false, connected = false) {
+    $("#github-title").textContent = title;
+    $("#github-message").textContent = message;
+    $("#github-setup").hidden = $("#github-connect").hidden = !setup;
+    $("#github-forget").hidden = !connected;
+    $("#github-target").hidden = $("#github-runs").hidden = setup || !target.repository;
+    $("#github-conflicts").hidden = $("#github-replace").hidden = true;
+    if (target.repository) {
+      const repo = "https://github.com/" + target.repository;
+      $("#github-link").href = repo;
+      $("#github-name").textContent = target.repository;
+      $("#github-branch").textContent = "公开仓库 · " + target.branch + " · 根目录";
+      $("#github-runs").href = repo + (target.hasPages ? "/actions" : "/settings/pages");
+      $("#github-runs").textContent = target.hasPages ? "查看部署记录" : "设置 GitHub Pages";
+    }
+    $("#github-error").hidden = true;
+    $("#github-done").textContent = setup ? "取消" : "关闭";
+    $("#github-connect").textContent = publishAfterConnect ? "连接并发布" : "连接 GitHub";
+    if (!github.open) github.showModal();
+    github.scrollTop = 0;
+  }
+  function storageHint() {
+    $("#github-storage").textContent = $("#github-remember").checked
+      ? "此项目下次可直接发布。令牌到期后需要重新连接。"
+      : "令牌仅保留到本机编辑服务关闭。";
+  }
+  function setupGitHub() {
+    const canRemember = target.canRemember;
+    repository.value = target.repository || "";
+    updateGrant();
+    $("#remember-label").hidden = !canRemember;
+    $("#github-remember").checked = !!canRemember;
+    storageHint();
+    githubView("连接 GitHub", publishAfterConnect
+      ? "连接后会同步公开内容和附件。令牌只在这里填写，请勿发到聊天或写入网页。"
+      : "只需为个人主页授权。令牌只在这里填写，请勿发到聊天或写入网页。", true);
+  }
+  async function callGitHub(action, head) {
+    const form = new FormData();
+    form.set("action", action);
+    if (action === "publish") {
+      form.set("repository", target.repository);
+      form.set("branch", target.branch);
+      if (head) form.set("confirmedHead", head);
+      form.set("revision", revision);
+      form.set("data", JSON.stringify(saved));
+    }
+    if (action === "connect") {
+      form.set("repository", repository.value.trim());
+      form.set("token", secret.value.trim());
+      form.set("remember", $("#github-remember").checked ? "yes" : "no");
+      secret.value = "";
+    }
+    const result = await fetch("/api/publish", {
+      method: "POST", headers: { "X-Editor-Token": token }, body: form
+    }).then(response => response.json()).catch(() => ({ error: "offline" }));
+    if (!result.ok) throw new Error(result.error);
+    return result;
+  }
+  async function publishSite(head) {
+    operation = "正在发布…";
+    updateStatus();
+    githubView("正在发布", "正在核对公开文件并同步到 GitHub，请保持此窗口打开。");
+    const result = await callGitHub("publish", head);
+    target = result;
+    if (result.needsConfirmation) {
+      confirmedHead = result.head;
+      const details = result.paths.length < result.count ? "以下仅列出前 " + result.paths.length + " 个。" : "";
+      githubView("确认覆盖已有文件", "首次发布会替换此仓库的 " + result.count + " 个同名文件。" + details + "请核对仓库和分支。");
+      $("#github-conflicts").replaceChildren(...result.paths.map(path => {
+        const item = document.createElement("li");
+        item.textContent = path;
+        return item;
+      }));
+      $("#github-conflicts").hidden = $("#github-replace").hidden = false;
+      $("#github-done").textContent = "取消";
+      return;
+    }
+    const change = result.changed ? "本次更新了 " + result.changed + " 个文件。" : "本机公开内容与 GitHub 一致。";
+    const next = !result.hasPages ? "请在 Pages 设置中选择从 " + result.branch + " 分支的根目录部署。"
+      : result.changed ? "GitHub Pages 完成部署后，正式主页就会更新。" : "无需重复提交。";
+    githubView(result.changed ? "已提交至 GitHub" : "内容已是最新", change + next);
+  }
+
+  async function githubAction(action) {
+    if (operation) return;
+    menu(false);
+    if (action === "publish") {
+      if (dirty && (!confirm("先保存到本机，再将公开内容和附件发布到 GitHub？") || !await save())) return;
+      publishAfterConnect = true;
+    } else if (action === "status") publishAfterConnect = false;
+    operation = action === "connect" ? "正在连接…" : "正在检查发布设置…";
+    const controls = github.querySelectorAll("input, button");
+    controls.forEach(el => { el.disabled = true; });
+    $("#github-error").hidden = true;
+    updateStatus();
+    try {
+      if (action === "replace") return await publishSite(confirmedHead);
+      target = await callGitHub(action === "publish" ? "status" : action);
+      if (action === "disconnect") {
+        githubView("本机已断开连接", "此操作不会下线已发布的主页。下次可连接新的仓库。");
+      } else if (target.mode === "none") {
+        setupGitHub();
+      } else if (publishAfterConnect) {
+        await publishSite();
+      } else {
+        githubView("已连接 GitHub", target.mode === "keychain"
+          ? "令牌已存入这台 Mac 的钥匙串。要切换仓库，请先断开连接。"
+          : "仅本次编辑期间可直接发布。要切换仓库，请先断开连接。", false, true);
+      }
+    } catch (err) {
+      const code = err.message;
+      if (["connect_required", "github_auth", "github_permission", "github_token", "keychain_error"].includes(code)) {
+        if (!github.open || $("#github-setup").hidden) setupGitHub();
+        if (code === "keychain_error") {
+          $("#github-remember").checked = false;
+          storageHint();
+        }
+      } else if (action !== "connect" && action !== "disconnect") {
+        githubView("发布未完成", "本机资料已保留。");
+      }
+      $("#github-error").textContent = githubMessages[code] || messages[code] || githubMessages.github_response;
+      $("#github-error").hidden = false;
+      $("#github-error").scrollIntoView({block:"nearest"});
+    } finally {
+      controls.forEach(el => { el.disabled = false; });
+      operation = "";
+      updateStatus();
+    }
+  }
+  $("#publish").onclick = () => githubAction("publish");
+  $("#publish-settings").onclick = () => githubAction("status");
+  $("#github-remember").onchange = storageHint;
+  $("#github-connect").onclick = () => githubAction("connect");
+  $("#github-replace").onclick = () => githubAction("replace");
+  $("#github-forget").onclick = () => githubAction("disconnect");
+  $("#github-close").onclick = $("#github-done").onclick = () => github.close();
+  github.oncancel = event => { if (operation) event.preventDefault(); };
+  github.onclose = () => {
+    secret.value = "";
+    publishAfterConnect = false;
+    confirmedHead = undefined;
+    if (location.hash === "#github") history.replaceState(null, "", location.pathname + location.search);
+  };
+  function openPublishSettings() {
+    if (location.hash === "#github" && !github.open) githubAction("status");
+  }
+  window.addEventListener("hashchange", openPublishSettings);
   async function start() {
     const response = await fetch("/preview/");
     if (!response.ok) throw Error("preview");
@@ -872,6 +1061,7 @@
     $("#app").hidden = false;
     sizePreview();
     showPreview();
+    openPublishSettings();
   }
   start().catch(() => {
     $("#startup").textContent = "管理页加载失败，请检查本机编辑器和项目文件，然后刷新页面。";

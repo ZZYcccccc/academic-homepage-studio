@@ -2,9 +2,9 @@
 
 [项目介绍](../README.zh-CN.md) · [English](guide.en.md)
 
-[第一次编辑](#第一次编辑) · [资料在哪里填](#资料在哪里填) · [手动编辑文件](#手动编辑文件) · [发布静态文件](#发布静态文件)
+[第一次编辑](#第一次编辑) · [资料在哪里填](#资料在哪里填) · [手动编辑文件](#手动编辑文件) · [一键发布到 GitHub](#从编辑器发布到-github) · [导出 ZIP](#发布静态文件)
 
-双击 `index.html` 可以直接看示例主页。顶栏可以切换中英文和深浅主题，手机上的导航在左上角。通过本机管理后台填写资料、预览并导出网站，无需修改代码。
+双击 `index.html` 可以直接看示例主页。顶栏可以切换中英文和深浅主题，手机上的导航在左上角。通过本机管理后台填写资料、预览并发布网站，无需修改代码。
 
 **请保留完整模板用于日常编辑。** 导出的 `homepage-site.zip` 只包含给访客看的静态网站。建议把公开模板、自己填写资料的工作副本和发布目录分开存放。
 
@@ -24,7 +24,7 @@
 2. **填写资料。** 从左侧选择栏目，先试着修改姓名和简介。姓名至少填写一种语言。双语字段另一种语言留空时会沿用已填内容，不会自动翻译。
 3. **检查预览。** 右侧随输入更新，可切换中文、英文、电脑和手机视图。窄屏上点「预览」。表单和新选的附件在保存前只保留在当前页面，刷新或关闭会丢失草稿。
 4. **保存到本机。** 点击「保存到本机」写入项目，打开[访客视图](http://127.0.0.1:4173/preview/)检查页面和下载。保存前点「撤销修改」可放弃本次所有未保存的改动。
-5. **导出或结束编辑。** 点击顶部「导出网站」生成[静态网站包](#发布静态文件)。在终端按 Control + C 可停止服务。`127.0.0.1` 链接只在启动服务的电脑上有效。
+5. **发布或导出。** 可以[从编辑器发布到 GitHub](#从编辑器发布到-github)，也可以[导出 ZIP](#发布静态文件)手动上传。在终端按 Control + C 可停止服务。`127.0.0.1` 链接只在启动服务的电脑上有效。
 
 ### 资料在哪里填
 
@@ -101,6 +101,24 @@
 - 可在论文条目中添加 `keywords: { en: ["Causal inference"], zh: ["因果推断"] }`。关键词会显示在展开的摘要下方。
 - 在 [content/publications.js](../content/publications.js) 顶部的 `paperSearch` 中，把 `enabled` 改为 `false` 可隐藏整个搜索栏。也可分别控制年份筛选、状态筛选、摘要搜索、文字高亮和结果计数。
 
+## 从编辑器发布到 GitHub
+
+一键发布功能包含在 [main 分支完整模板](https://github.com/ZZYcccccc/academic-homepage-studio/archive/refs/heads/main.zip) 中。先在「访客视图」核对两种语言、联系方式和附件，替换示例资料。编辑器只上传与 ZIP 导出相同的公开文件。后台、令牌、备份和隐藏栏目的条目留在本机。
+
+1. 在 GitHub.com [新建公开仓库](https://github.com/new)，或选择自己有写入权限的公开仓库。建议单独建一个空仓库，保留默认的 SHA-1 格式。个人站点可用 `username.github.io`，将 `username` 换成小写的 GitHub 用户名。
+2. 打开后台左下角的「[GitHub 发布设置](http://127.0.0.1:4173/admin/#github)」，在「公开仓库」中填入 `用户名/仓库名` 或仓库网址。编辑器会识别默认分支，发布到该分支的根目录。
+3. 点击「在 GitHub 创建专用令牌」，生成[细粒度个人访问令牌](https://docs.github.com/zh/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)。核对 **Resource owner**，在 **Only select repositories** 中仅选主页仓库，将 **Contents** 设为 **Read and write**，再点 **Generate token**。
+4. 只在本机后台的「GitHub 访问令牌」框中粘贴令牌，点击「连接 GitHub」。请勿将令牌写入文件、发给他人或放进截图。Mac 上若显示钥匙串选项，可勾选以便下次使用。其他情况下，令牌只保留到本机编辑服务关闭。
+5. 点击右上角「发布到 GitHub」。若有未保存的修改，按提示先保存。首次发布遇到内容不同的同名文件时，核对目标仓库、分支和文件，确定要替换后再点「确认覆盖并发布」。如未启用 Pages，请完成[首次部署设置](#首次发布到-github-pages)。
+
+以后更新主页，直接点「发布到 GitHub」即可。内容相同时会跳过提交。点「查看部署记录」，等待部署完成后刷新正式主页。仅保存到本机或导出 ZIP 不会触发发布。
+
+### 连接与发布排错
+
+- **点 Generate token 没反应。** 尝试在 **Expiration** 选择 **Custom**，通过日历指定未来一年内的有效日期。可参考 [GitHub 社区讨论](https://github.com/orgs/community/discussions/212073)。
+- **访问被拒或令牌到期。** 核对仓库和 Contents 读写权限。要更换令牌或切换仓库，先在后台「断开连接」再重新连接。断开连接会清除本机授权。要撤销令牌，请到 [GitHub 令牌管理](https://github.com/settings/personal-access-tokens) 删除它。
+- **线上有其他修改。** 编辑器遇到冲突会停止发布，不会强制推送。保留本机的 `.homepage-publish.json`，其中记录了仓库、上次提交和管理的附件路径。请核对最新提交，合并本机与线上修改后再重试。
+
 ## 发布静态文件
 
 1. 在[访客视图](http://127.0.0.1:4173/preview/)中检查两种语言、链接和下载。模板中的个人资料、论文、学生、新闻和资源均为示例。请核实待发布的内容和附件都可以公开。
@@ -114,7 +132,7 @@
 
 ### 首次发布到 GitHub Pages
 
-建议为个人网站单独建一个仓库。将解压后的站点文件放在该仓库的 `main` 分支根目录，确保打开仓库就能看到 `index.html`。进入 **Settings → Pages**，在 **Build and deployment** 下选择 **Deploy from a branch**，选择 `main` 和 `/ (root)`，然后点 **Save**。如果使用其他分支或目录，请选择实际放置站点文件的位置。详见 [GitHub Pages 发布源设置](https://docs.github.com/zh/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)。
+首次上传后，确认仓库中已有 `index.html`。进入 **Settings → Pages**，在 **Build and deployment** 下选择 **Deploy from a branch**。用编辑器发布时，选择仓库的默认分支（通常为 `main`）和 `/ (root)`，再点 **Save**。手动上传时，请选择实际存放 `index.html` 的分支和目录。详见 [GitHub Pages 发布源设置](https://docs.github.com/zh/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)。
 
 ### 分享链接
 

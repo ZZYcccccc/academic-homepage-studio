@@ -1,12 +1,12 @@
 # Academic Homepage Studio
 
-[![Version 1.0.0](docs/images/badge-version.svg)](docs/releases/v1.0.0.md) [![Node.js 22 or later](docs/images/badge-node.svg)](https://nodejs.org/) [![MIT license](docs/images/badge-license.svg)](LICENSE)
+[![Node.js 22 or later](docs/images/badge-node.svg)](https://nodejs.org/) [![MIT license](docs/images/badge-license.svg)](LICENSE)
 
 **English** · [简体中文](README.zh-CN.md) · [User guide](docs/guide.en.md)
 
-Build a personal academic website in English and Chinese. Edit your profile, papers and course materials locally, preview both languages, then export a static site for GitHub Pages.
+Build a personal academic website in English and Chinese. Edit and preview your site locally, then publish directly to your own GitHub repository or export a static ZIP.
 
-**[Explore the live demo ↗](https://zzycccccc.github.io/academic-homepage-studio/)** · [Use this template](https://github.com/ZZYcccccc/academic-homepage-studio/generate) · [Download ZIP](https://github.com/ZZYcccccc/academic-homepage-studio/archive/refs/heads/main.zip)
+**[Explore the live demo ↗](https://zzycccccc.github.io/academic-homepage-studio/)** · [Use this template](https://github.com/ZZYcccccc/academic-homepage-studio/generate) · [Download ZIP from main](https://github.com/ZZYcccccc/academic-homepage-studio/archive/refs/heads/main.zip)
 
 [![A desktop profile in English next to the Chinese resource library on a phone in dark mode](docs/images/overview-en.png)](https://zzycccccc.github.io/academic-homepage-studio/)
 
@@ -48,9 +48,10 @@ Try searching for `treatment` and selecting `2025` in the sample research page.
 
 ## Publish your site
 
-Click **导出网站** to download `homepage-site.zip`. Extract it into an empty folder and check the links and downloads. Publish the extracted contents, including `index.html`, `.nojekyll` and the license files. [Set up GitHub Pages](docs/guide.en.md#first-deployment-to-github-pages).
+- **Direct to GitHub.** Use the editor from `main`. Connect a dedicated public repository in **GitHub 发布设置** (GitHub settings). Click **发布到 GitHub** (Publish to GitHub) to update the site from the editor. [Set up publishing](docs/guide.en.md#publish-from-the-editor).
+- **Manual upload.** Click **导出网站** to download `homepage-site.zip`. Extract it into an empty folder and upload its contents, including `index.html`, `.nojekyll` and the license files. [Set up GitHub Pages](docs/guide.en.md#first-deployment-to-github-pages).
 
-**Keep your working copy private.** The export includes public entries and the files they reference. It excludes the editor, backups, hidden sections and unreferenced attachments. Exporting leaves your GitHub account untouched.
+**Keep your working copy private.** Both methods include public entries and the files they reference. They exclude the editor, credentials, backups, hidden entries and unused attachments. Saving locally or exporting a ZIP leaves your live site unchanged.
 
 ## Working with the files
 
@@ -61,7 +62,7 @@ Click **导出网站** to download `homepage-site.zip`. Extract it into an empty
 | Change typography, layout or page behavior | [style.css](style.css) · [index.html](index.html) · [site.js](site.js) |
 | Restore examples, recover a backup or edit fields by hand | [Full user guide](docs/guide.en.md) |
 
-To run the storage and export tests, use `node --test` from the project root. The tests work in temporary folders.
+Run `node --test` from the project root to check storage, exports and publishing. Tests simulate GitHub requests. [Earlier release notes](docs/releases/v1.0.0.md)
 
 ## License and credits
 

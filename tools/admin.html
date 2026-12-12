@@ -29,13 +29,14 @@
         <button type="button" class="ghost" id="showPreview" aria-label="预览"><span data-icon="eye"></span><span>预览</span></button>
         <button type="button" class="outline" id="export" aria-label="导出网站" title="下载可发布的静态网站 ZIP"><span data-icon="download"></span><span>导出网站</span></button>
         <button type="button" class="ghost" id="discard" disabled>撤销修改</button>
-        <button type="button" class="primary" id="save" disabled><span data-icon="check"></span>保存到本机</button>
+        <button type="button" class="outline" id="save" disabled><span data-icon="check"></span>保存到本机</button>
+        <button type="button" class="primary" id="publish" aria-label="发布到 GitHub" title="发布公开内容和引用的附件"><span data-icon="upload"></span><span>发布<span>到 GitHub</span></span></button>
       </div>
     </header>
     <button type="button" id="shade" hidden aria-label="关闭导航"></button>
     <aside id="sidebar" aria-label="管理栏目">
       <nav id="panels"></nav>
-      <p class="local-note"><span data-icon="monitor"></span>仅在本机编辑</p>
+      <button type="button" class="local-note" id="publish-settings"><span data-icon="settings"></span>GitHub 发布设置</button>
     </aside>
     <main id="work">
       <form id="fields" autocomplete="off" novalidate>
@@ -72,6 +73,45 @@
         <p id="hint">预览会随输入更新，保存后访客视图才会变化。</p>
       </section>
     </main>
+    <dialog id="github" aria-labelledby="github-title">
+      <div class="bar">
+        <h2 id="github-title">GitHub 发布设置</h2>
+        <button type="button" class="icon" id="github-close" aria-label="关闭发布窗口" data-icon="close"></button>
+      </div>
+      <div class="destination" id="github-target" hidden>
+        <span data-icon="upload"></span>
+        <div>
+          <a id="github-link" target="_blank" rel="noopener noreferrer"><span id="github-name"></span> <span data-icon="external"></span></a>
+          <p class="help" id="github-branch"></p>
+        </div>
+      </div>
+      <p id="github-message" role="status"></p>
+      <div id="github-setup" hidden>
+        <label class="field">公开仓库
+          <input id="github-repository" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="用户名/仓库名 或仓库网址">
+          <span class="help">建议使用独立的主页仓库，发布到默认分支的根目录。<a href="https://github.com/new" target="_blank" rel="noopener noreferrer">新建仓库</a></span>
+        </label>
+        <ol>
+          <li><a id="github-grant" href="https://github.com/settings/personal-access-tokens/new?name=Academic+Homepage+Studio&amp;expires_in=90&amp;contents=write" target="_blank" rel="noopener noreferrer">在 GitHub 创建专用令牌 <span data-icon="external"></span></a></li>
+          <li>在 <b>Only select repositories</b> 中只选 <b id="github-selection">你的主页仓库</b>。</li>
+          <li>确认 <b>Contents</b> 为 <b>Read and write</b>，点击 <b>Generate token</b>，将令牌粘贴到下方。</li>
+        </ol>
+        <label class="field">GitHub 访问令牌
+          <input type="password" id="github-token" placeholder="github_pat_…" autocomplete="off" spellcheck="false" autocapitalize="off">
+        </label>
+        <label id="remember-label" class="check"><input type="checkbox" id="github-remember" checked>存入这台 Mac 的钥匙串</label>
+        <p class="help" id="github-storage"></p>
+      </div>
+      <ul id="github-conflicts" hidden></ul>
+      <p id="github-error" role="alert" hidden></p>
+      <div class="row github-actions">
+        <a target="_blank" rel="noopener noreferrer" id="github-runs" hidden>查看部署记录</a>
+        <button type="button" class="primary" id="github-replace" hidden>确认覆盖并发布</button>
+        <button type="button" class="danger" id="github-forget" hidden>断开连接</button>
+        <button type="button" class="primary" id="github-connect" hidden>连接 GitHub</button>
+        <button type="button" class="outline" id="github-done">关闭</button>
+      </div>
+    </dialog>
     <div id="notice" role="status" hidden>
       <span></span>
       <button type="button" class="icon" aria-label="关闭提示" data-icon="close"></button>

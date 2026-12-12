@@ -7,11 +7,13 @@ import { pathToFileURL } from "node:url";
 import { Script } from "node:vm";
 
 import { exportSite } from "./export.mjs";
+import { createPublisher } from "./publish.mjs";
 import { atomicWrite, attachment, checkedExport, exampleDraft, existing, fail, maxFile, revision,
   saveProject, writeAttachment } from "./store.mjs";
 
 export const project = createHash("sha256").update(realpathSync(resolve(import.meta.dirname, ".."))).digest("hex");
 const token = randomUUID();
+const publish = createPublisher();
 const publicFiles = new Set(["index.html", "site.js", "content.js", "style.css",
   "tools/editor.css", "tools/editor.js", "tools/admin.css", "tools/admin.js"]);
 const types = {
@@ -93,6 +95,7 @@ async function handleForm(req, kind, res) {
     .formData().catch(() => fail(400, "invalid_form"));
   if (kind === "save") return saveProject(form);
   if (kind === "export") return exportSite(res, checkedExport(form));
+  if (kind === "publish") return publish(form);
   const text = key => typeof form.get(key) === "string" ? form.get(key).trim() : "";
   const pair = field => ({ zh: text(field + "Zh"), en: text(field + "En") });
   const id = randomUUID();
@@ -134,7 +137,7 @@ export function createEditorServer() {
     try {
       if (req.headers.host !== host) fail(403, "forbidden");
       if (req.method === "GET" || req.method === "HEAD") return serve(req, res);
-      if (req.method !== "POST" || !["/api/news", "/api/resources", "/api/save", "/api/example", "/api/export"].includes(req.url)) fail(404, "not_found");
+      if (req.method !== "POST" || !["/api/news", "/api/resources", "/api/save", "/api/example", "/api/export", "/api/publish"].includes(req.url)) fail(404, "not_found");
       if (req.headers.origin !== "http://" + host || req.headers["x-editor-token"] !== token) {
         fail(403, "forbidden");
       }

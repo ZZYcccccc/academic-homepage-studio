@@ -36,7 +36,7 @@ function script(fields) {
     `const ${key} = ${JSON.stringify(value, null, 2)};\n`).join("\n"));
 }
 
-function publicFiles(data) {
+export function publicFiles(data) {
   const { profile, education, experience, socialLinks } = data;
   const hidden = new Set(profile.settings?.hidden);
   const teaching = hidden.has("teaching") ? [] : data.teaching;

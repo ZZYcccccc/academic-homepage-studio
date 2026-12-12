@@ -6,7 +6,7 @@ To try the example, open `index.html` in your browser. Use the top bar to switch
 
 **Keep the full template for editing.** Make a working copy for your own content and use a separate folder for the published site. The exported `homepage-site.zip` contains only the files visitors need.
 
-[Start the editor](#start-the-editor) · [Make your first edit](#make-your-first-edit) · [Export and publish](#export-and-publish) · [Edit the files directly](#edit-the-files-directly)
+[Start the editor](#start-the-editor) · [Make your first edit](#make-your-first-edit) · [Publish to GitHub](#publish-from-the-editor) · [Export a ZIP](#export-and-publish) · [Edit the files directly](#edit-the-files-directly)
 
 ## Start the editor
 
@@ -30,7 +30,7 @@ The management interface is in Chinese. The controls below are listed by their o
 2. Enter your name under **姓名** in at least one language. For bilingual fields, the site uses the available text when the other language is empty. Supply both versions if you want a translation.
 3. Check the live preview on the right, or select **预览** (Preview) on a narrow screen. Switch between **中** and **EN**, then try the desktop and phone icons. Draft text and new attachments exist only in this tab until you save. Reloading or closing it loses unsaved edits.
 4. Select **保存到本机** (Save locally) to write changes to your working copy. Open **访客视图** ([Visitor view](http://127.0.0.1:4173/preview/)) to check the saved site and test downloads. To discard all changes since your last save, select **撤销修改** (Discard changes).
-5. When ready, [export the site](#export-and-publish) for publication.
+5. When ready, [publish from the editor](#publish-from-the-editor) or [export a ZIP](#export-and-publish) for manual upload.
 
 ### Find a setting or section
 
@@ -67,6 +67,24 @@ If another tab or a manual edit changed the files, the editor warns of a conflic
 
 With the editor running, open [News](http://127.0.0.1:4173/#news) and choose **New post** (写文章), or open [Resources](http://127.0.0.1:4173/#resources) and choose **Upload resource** (上传资源). Expand the optional translation field if needed. **Save to project** (保存到项目) writes directly to your local files. A blank resource name defaults to the filename. Files with matching names are stored separately. Use the [editor](http://127.0.0.1:4173/admin/) to revise or delete existing entries.
 
+## Publish from the editor
+
+Use the [full template from main](https://github.com/ZZYcccccc/academic-homepage-studio/archive/refs/heads/main.zip) for direct publishing. Check both languages, contact details and attachments in **访客视图** (Visitor view). Replace the examples before you publish. The editor uploads the same public files as the ZIP export. Your editor, token, local backups and hidden entries stay on your computer.
+
+1. [Create a public repository](https://github.com/new) on GitHub.com or use an existing one you can write to. A separate, empty repository works well. Keep the default SHA-1 format. For a personal site, name it `username.github.io`, replacing `username` with your lowercase GitHub login.
+2. At the bottom of the editor sidebar, open **[GitHub 发布设置](http://127.0.0.1:4173/admin/#github)** (GitHub publishing settings). Enter `owner/repo` or the repository URL under **公开仓库**. The editor detects the default branch and publishes to its root.
+3. Click **在 GitHub 创建专用令牌** to create a [fine-grained personal access token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens). Check **Resource owner**, choose **Only select repositories**, select only your site repository and set **Contents** to **Read and write**. Click **Generate token**.
+4. Paste the token only into **GitHub 访问令牌** in the local editor. Keep it out of project files, messages and screenshots. Click **连接 GitHub** (Connect). You can save it in macOS Keychain when offered. Otherwise the editor forgets it when the local server stops.
+5. Click **发布到 GitHub** (Publish) at the top right. Confirm saving any pending edits. On the first publish, review any files marked for replacement. Use **确认覆盖并发布** only if you intend to replace them. [Enable GitHub Pages](#first-deployment-to-github-pages) if needed.
+
+For later updates, click **发布到 GitHub** again. Unchanged files need no new commit. Open **查看部署记录** to check deployment before refreshing your site. Local saves and ZIP exports never trigger publication.
+
+### Connection and publishing help
+
+- **Generate token does nothing.** Try **Expiration → Custom** and choose a valid future date within the next year. [GitHub Community discussion](https://github.com/orgs/community/discussions/212073)
+- **Access denied or token expired.** Check repository access and Contents permissions. To replace a token or switch repositories, use **断开连接** (Disconnect) in the editor and reconnect. Disconnecting clears local authorization. To revoke a token, delete it in [GitHub token settings](https://github.com/settings/personal-access-tokens).
+- **Remote changes detected.** Publishing stops before overwriting divergent changes. Keep `.homepage-publish.json` with your working copy. It records the destination, last published commit and managed assets. Review the latest commit and reconcile local and remote files before retrying. The editor never force-pushes.
+
 ## Export and publish
 
 1. In [Visitor view](http://127.0.0.1:4173/preview/), check both languages, links and downloads. Replace the sample profiles, papers, student records, posts and resources. Confirm that every visible detail and attachment is suitable for public access.
@@ -83,7 +101,7 @@ To share a section, append `#home`, `#news`, `#research`, `#teaching`, `#student
 
 ### First deployment to GitHub Pages
 
-A separate repository for the published site keeps your working files out of the publishing directory. If you put the exported files at the root of its `main` branch, you should see `index.html` at the top level. In **Settings → Pages**, under **Build and deployment**, choose **Deploy from a branch**. Select `main` and `/ (root)`, then **Save**. Choose the corresponding branch and folder if you placed the site elsewhere. See [GitHub’s publishing source guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
+After the first upload, check that the repository contains `index.html`. In **Settings → Pages**, under **Build and deployment**, choose **Deploy from a branch**. For direct publishing, select the repository's default branch (often `main`) and `/ (root)`, then **Save**. For manual uploads, select the branch and folder containing `index.html`. See [GitHub’s publishing source guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
 
 ## Edit the files directly
 

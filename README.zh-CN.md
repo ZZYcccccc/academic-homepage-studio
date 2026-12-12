@@ -1,12 +1,12 @@
 # Academic Homepage Studio
 
-[![版本 1.0.0](docs/images/badge-version.svg)](docs/releases/v1.0.0.md) [![Node.js 22 及以上](docs/images/badge-node.svg)](https://nodejs.org/) [![MIT 许可](docs/images/badge-license.svg)](LICENSE)
+[![Node.js 22 及以上](docs/images/badge-node.svg)](https://nodejs.org/) [![MIT 许可](docs/images/badge-license.svg)](LICENSE)
 
 [English](README.md) · **简体中文** · [使用指南](docs/guide.zh-CN.md)
 
-用中文表单制作中英双语学术主页。在电脑上管理个人资料、论文、课程和简历，实时预览手机与电脑上的效果，最后导出可发布到 GitHub Pages 的静态网站。
+用中文表单制作中英双语学术主页。在本机编辑资料，预览手机和电脑上的效果，再直接发布到自己的 GitHub 仓库，或导出静态网站 ZIP。
 
-**[查看在线演示 ↗](https://zzycccccc.github.io/academic-homepage-studio/)** · [使用此模板](https://github.com/ZZYcccccc/academic-homepage-studio/generate) · [下载完整模板](https://github.com/ZZYcccccc/academic-homepage-studio/archive/refs/heads/main.zip)
+**[查看在线演示 ↗](https://zzycccccc.github.io/academic-homepage-studio/)** · [使用此模板](https://github.com/ZZYcccccc/academic-homepage-studio/generate) · [下载 main 分支完整模板](https://github.com/ZZYcccccc/academic-homepage-studio/archive/refs/heads/main.zip)
 
 [![电脑端中文学术主页和手机端深色英文资源页](docs/images/overview-zh-CN.png)](https://zzycccccc.github.io/academic-homepage-studio/)
 
@@ -48,9 +48,10 @@
 
 ## 发布个人网站
 
-点击「导出网站」下载 `homepage-site.zip`。将它解压到空文件夹，检查链接和附件，再把包含 `index.html`、`.nojekyll` 和许可文件的全部解压内容上传到发布目录。[查看 GitHub Pages 设置步骤](docs/guide.zh-CN.md#首次发布到-github-pages)。
+- **一键发布。** 用 `main` 分支的编辑器，在「GitHub 发布设置」中连接自己的公开主页仓库。以后点击「发布到 GitHub」即可更新网站。[查看首次连接步骤](docs/guide.zh-CN.md#从编辑器发布到-github)。
+- **手动上传。** 点击「导出网站」下载 `homepage-site.zip`。解压到空文件夹，再将包含 `index.html`、`.nojekyll` 和许可文件的全部解压内容上传到发布目录。[查看 GitHub Pages 设置步骤](docs/guide.zh-CN.md#首次发布到-github-pages)。
 
-**请单独保留自己的工作副本。** 导出包只包含对外展示的内容和需要的文件，后台、备份、隐藏栏目的条目和未引用的附件都会被排除。导出过程不会自动上传到 GitHub。
+**请单独保留自己的工作副本。** 两种方式都只发布公开内容和需要的文件，排除后台、令牌、备份、隐藏栏目的条目和未引用的附件。仅保存到本机或导出 ZIP 不会更新线上网站。
 
 ## 常用文件
 
@@ -61,7 +62,7 @@
 | 字体、布局、页面功能 | [style.css](style.css) · [index.html](index.html) · [site.js](site.js) |
 | 恢复示例、找回备份、手动修改字段 | [完整使用指南](docs/guide.zh-CN.md) |
 
-开发者可在项目根目录运行 `node --test` 检查保存、恢复和导出功能。测试使用临时文件夹。
+在项目根目录运行 `node --test` 可检查保存、恢复、导出和发布功能。发布测试使用模拟的 GitHub 请求。[查看早期版本说明](docs/releases/v1.0.0.md)。
 
 ## 许可与致谢
 
