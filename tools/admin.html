@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>主页管理</title>
+  <link rel="icon" href="/assets/avatar.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/roboto.css">
+  <link rel="stylesheet" href="/tools/admin.css">
+  <script defer src="/content.js"></script>
+  <script defer src="/content/publications.js"></script>
+  <script defer src="/content/news.js"></script>
+  <script defer src="/content/resources.js"></script>
+  <script defer src="/tools/admin.js"></script>
+</head>
+<body>
+  <p id="startup">请从项目文件夹启动编辑器。Mac 双击「启动编辑.command」，Windows 双击「启动编辑.bat」，Linux 运行「启动编辑.sh」。已启动时可打开<a href="http://127.0.0.1:4173/admin/">主页管理</a>，或使用终端显示的地址。</p>
+  <div id="app" hidden>
+    <header class="top">
+      <div class="brand">
+        <button type="button" id="menu" class="icon" aria-label="打开导航" aria-controls="sidebar" aria-expanded="false" data-icon="menu"></button>
+        <span class="logo" data-icon="book"></span>
+        主页管理
+      </div>
+      <a href="/preview/" target="_blank" rel="noopener" class="visit">访客视图 <span data-icon="external"></span></a>
+      <div class="save-group">
+        <span id="status" role="status"></span>
+        <button type="button" class="ghost" id="showPreview" aria-label="预览"><span data-icon="eye"></span><span>预览</span></button>
+        <button type="button" class="outline" id="export" aria-label="导出网站" title="下载可发布的静态网站 ZIP"><span data-icon="download"></span><span>导出网站</span></button>
+        <button type="button" class="ghost" id="discard" disabled>撤销修改</button>
+        <button type="button" class="primary" id="save" disabled><span data-icon="check"></span>保存到本机</button>
+      </div>
+    </header>
+    <button type="button" id="shade" hidden aria-label="关闭导航"></button>
+    <aside id="sidebar" aria-label="管理栏目">
+      <nav id="panels"></nav>
+      <p class="local-note"><span data-icon="monitor"></span>仅在本机编辑</p>
+    </aside>
+    <main id="work">
+      <form id="fields" autocomplete="off" novalidate>
+        <section id="welcome" hidden aria-labelledby="welcome-title">
+          <h2 id="welcome-title">开始制作你的主页</h2>
+          <p class="help">可以保留现有资料，逐项替换示例，也可以先清空草稿。点击「保存到本机」后才会改动文件。</p>
+          <div class="row">
+            <button type="button" class="primary" id="keep-example">保留现有资料</button>
+            <button type="button" class="outline" id="start-blank">从空白开始</button>
+          </div>
+        </section>
+        <div id="panel"></div>
+        <p id="error" role="alert" hidden></p>
+      </form>
+      <section class="preview" id="viewer" aria-label="实时预览">
+        <header class="preview-tools">
+          <strong>实时预览</strong>
+          <div class="segment" aria-label="预览语言">
+            <button type="button" id="zh" aria-pressed="true">中</button>
+            <button type="button" id="en" aria-pressed="false">EN</button>
+          </div>
+          <div class="segment" aria-label="预览设备">
+            <button type="button" id="desktop" class="icon" title="电脑" aria-label="电脑" aria-pressed="true" data-icon="monitor"></button>
+            <button type="button" id="mobile" class="icon" title="手机" aria-label="手机" aria-pressed="false" data-icon="phone"></button>
+          </div>
+          <button type="button" id="expand" class="icon" aria-label="放大预览" title="放大预览" data-icon="expand"></button>
+          <button type="button" id="close" class="icon" aria-label="返回编辑" title="返回编辑" data-icon="close"></button>
+        </header>
+        <div id="stage">
+          <div id="paper">
+            <iframe id="preview" title="未保存的主页预览"></iframe>
+          </div>
+        </div>
+        <p id="hint">预览会随输入更新，保存后访客视图才会变化。</p>
+      </section>
+    </main>
+    <div id="notice" role="status" hidden>
+      <span></span>
+      <button type="button" class="icon" aria-label="关闭提示" data-icon="close"></button>
+    </div>
+  </div>
+</body>
+</html>

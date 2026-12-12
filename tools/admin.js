@@ -1,0 +1,879 @@
+(function manageHomepage() {
+  "use strict";
+
+  const $ = selector => document.querySelector(selector);
+  const token = $('meta[name="editor-token"]')?.content;
+  let revision = $('meta[name="editor-revision"]')?.content;
+  if (!token || !revision) return;
+  const setupKey = "homepage.setup." + $('meta[name="editor-project"]').content;
+  let initialized = false;
+  try { initialized = localStorage.getItem(setupKey) === "1"; } catch {}
+  function acknowledge() {
+    initialized = true;
+    $("#welcome").hidden = true;
+    try { localStorage.setItem(setupKey, "1"); } catch {}
+  }
+
+  // Each top-level key corresponds to one declaration in a public content file.
+  const initial = { profile, education, experience, socialLinks, teaching, studentGroups,
+    paperSearch, publications, newsItems, resourceCategories, resources };
+  const saved = structuredClone(initial);
+  saved.profile.settings = { language: "en", theme: "light", hidden: [], ...saved.profile.settings };
+  let draft = structuredClone(saved);
+  let dirty = false;
+  let operation = "";
+  let previewLanguage = "zh";
+  let device = "desktop";
+  let previewHTML = "";
+  let previewTimer;
+  let statusTimer;
+  let noticeTimer;
+  const uploads = new Map();
+  const escape = value => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+  const title = field => field?.zh || field?.en || "";
+  const get = path => path.split(".").reduce((value, key) => value?.[key], draft);
+  function set(path, value) {
+    const parts = path.split(".");
+    const key = parts.pop();
+    let item = draft;
+    for (const part of parts) item = item[part] ??= {};
+    item[key] = value;
+  }
+  const pair = () => ({ zh: "", en: "" });
+  const today = () => {
+    const now = new Date();
+    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+    return now.toISOString().slice(0, 10);
+  };
+
+  const icons = {
+    book: "M12 6c-3-2-7-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-3-1-7-1-10 1v14",
+    person: "M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2",
+    text: "M4 5h16M4 10h16M4 15h16M4 20h10",
+    work: "M3 7h18v14H3zM8 7V3h8v4M3 12q9 4 18 0M12 13v3",
+    degree: "m2 9 10-5 10 5-10 5zM6 12v5q6 5 12 0v-5M22 9v7",
+    link: "M9 15l6-6m-5-2 2-2a5 5 0 0 1 7 7l-2 2m-3 3-2 2a5 5 0 0 1-7-7l2-2",
+    news: "M4 20h15a2 2 0 0 0 2-2V4H7v14a2 2 0 0 1-4 0V8h4M11 9h6m-6 4h6m-6 4h3",
+    file: "M14 2H5v20h14V7zM14 2v6h5M9 12h6M9 16h6",
+    people: "M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1m1-16a4 4 0 0 1 0 7m1 3a5 5 0 0 1 4 5v1",
+    folder: "M2 5h7l2 3h11v12H2z",
+    tag: "M3 3h9l10 10-9 9L3 12zM7 7l1 1",
+    settings: "M3 6h4m4 0h10M3 18h10m4 0h4M7 6a2 2 0 1 1 4 0 2 2 0 1 1-4 0m6 12a2 2 0 1 1 4 0 2 2 0 1 1-4 0",
+    external: "M14 4h6v6m0-6L9 15m0-11H4v16h16v-5",
+    check: "m4 12 5 5L20 6", monitor: "M2 4h20v13H2zM12 17v4m-5 0h10",
+    phone: "M6 2h12v20H6zM11 19h2", close: "M5 5l14 14M5 19 19 5",
+    expand: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
+    menu: "M3 5h18M3 12h18M3 19h18", eye: "M2 12q10-15 20 0-10 15-20 0M9 12a3 3 0 1 1 6 0 3 3 0 1 1-6 0",
+    plus: "M4 12h16M12 4v16", up: "M12 20V4m-6 6 6-6 6 6", down: "M12 4v16m-6-6 6 6 6-6",
+    upload: "M12 16V3m-6 6 6-6 6 6M3 16v5h18v-5",
+    download: "M12 3v13m-6-6 6 6 6-6M3 16v5h18v-5"
+  };
+  const icon = key => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[key]}"/></svg>`;
+  for (const el of document.querySelectorAll("[data-icon]")) el.innerHTML = icon(el.dataset.icon);
+
+  const panels = {
+    profile: ["个人资料", "person", "姓名至少填写一种语言。另一种语言留空时会沿用已填内容。"],
+    bio: ["个人简介", "text", "用空行分段，双星号可以突出学校名称，例如 **明远大学**。"],
+    experience: ["职业经历", "work", "将近期任职放在上方，结束时间留空表示至今。", "任职"],
+    education: ["教育经历", "degree", "按学位或学校分条填写，结束时间留空表示在读。", "学历"],
+    socialLinks: ["学术与社交链接", "link", "粘贴个人页面的完整网址。留空即可隐藏对应图标。"],
+    newsItems: ["新闻", "news", "编辑博客与研究动态。访客按日期从新到旧阅读。", "文章", "news"],
+    publications: ["研究", "file", "填写论文和附件。访客将看到按发表状态和年份分组的论文。", "论文", "research"],
+    teaching: ["教学", "book", "按学校管理课程，可添加课程简介和教学大纲。", "学校", "teaching"],
+    studentGroups: ["学生", "people", "按培养阶段或项目分组。请只填写可以公开的资料。", "分组", "students"],
+    resources: ["资源", "folder", "管理简历与下载资料。保存时会将替换或移除的旧附件移入本机备份。", "资源", "resources"],
+    resourceCategories: ["资源分类", "tag", "上传时可选择所有分类，访客只能看到已有资料的分类。", "分类", "resources"],
+    settings: ["网站设置", "settings", "设置首次访问时的语言与外观。访客自己的选择会优先生效。"]
+  };
+  const routes = { news: "新闻", research: "研究", teaching: "教学", students: "学生", resources: "资源" };
+  const groups = [
+    ["首页", ["profile", "bio", "experience", "education", "socialLinks"]],
+    ["内容", ["newsItems", "publications", "teaching", "studentGroups", "resources", "resourceCategories"]],
+    ["管理", ["settings"]]
+  ];
+  const searchOptions = {
+    enabled: "显示论文搜索栏", yearFilter: "按年份筛选", statusFilter: "按发表状态筛选",
+    searchAbstract: "检索摘要", highlight: "高亮关键词", showResultCount: "显示匹配篇数"
+  };
+  const socialLabels = {
+    googleScholar: "Google Scholar", orcid: "ORCID", github: "GitHub", linkedin: "LinkedIn", arxiv: "arXiv"
+  };
+  let current = Object.hasOwn(panels, location.hash.slice(1)) ? location.hash.slice(1) : "profile";
+
+  function navigation() {
+    $("#panels").innerHTML = groups.map(([heading, keys]) => `
+      <h3>${heading}</h3>${keys.map(key => {
+        const [label, symbol] = panels[key];
+        const count = Array.isArray(draft[key]) ? draft[key].length : null;
+        return `<button type="button" data-panel="${key}" ${key === current ? 'aria-current="page"' : ""}>
+          ${icon(symbol)}${label}${count == null ? "" : `<small>${count}</small>`}</button>`;
+      }).join("")}`).join("");
+  }
+
+  // Form controls use dotted names so that list items and nested groups edit the same draft.
+  const button = (text, attrs, cls = "ghost") => `<button type="button" class="${cls}" ${attrs}>${text}</button>`;
+  const grid = (...items) => `<div class="grid">${items.join("")}</div>`;
+  const stack = (...items) => `<div class="stack">${items.join("")}</div>`;
+  const group = (heading, content) => `<section class="group"><h2>${heading}</h2>${content}</section>`;
+  const help = text => `<p class="help">${text}</p>`;
+  const choices = obj => Object.entries(obj).map(([key, label]) => [key, title(label) || key]);
+  const add = (key, label) => button(icon("plus") + "添加" + label, `data-add="${key}"`, "outline");
+
+  function field(path, label, options = {}) {
+    const { type = "text", hint = "", locale = "", rows, split, placeholder = "", values } = options;
+    const raw = get(path) ?? "";
+    const val = Array.isArray(raw) ? raw.join(split === "paragraph" ? "\n\n" : "\n") : String(raw);
+    const attrs = `name="${escape(path)}" placeholder="${escape(placeholder)}"${split ? ` data-split="${split}"` : ""}`;
+    let input;
+    if (values) {
+      input = `<select name="${escape(path)}">${values.map(([key, text]) =>
+        `<option value="${escape(key)}" ${key === val ? "selected" : ""}>${escape(text)}</option>`).join("")}</select>`;
+    } else if (rows) {
+      input = `<textarea ${attrs} rows="${rows}">${escape(val)}</textarea>`;
+    } else {
+      input = `<input type="${type}" ${attrs} value="${escape(val)}">`;
+    }
+    return `<label class="field"><span>${escape(label)}${locale ? `<em>${locale}</em>` : ""}</span>
+      ${input}${hint ? `<span class="minor">${escape(hint)}</span>` : ""}</label>`;
+  }
+
+  function bilingual(path, label, options = {}) {
+    const pairFields = [["zh", "中文"], ["en", "English"]].map(([key, locale]) =>
+      field(`${path}.${key}`, label, { ...options, locale }));
+    return options.rows > 3 ? stack(...pairFields) : grid(...pairFields);
+  }
+
+  function check(path, label, checked = get(path)) {
+    return `<label class="check"><input type="checkbox" name="${path}" ${checked ? "checked" : ""}>${label}</label>`;
+  }
+
+  function upload(path, text, accept = "") {
+    return `<label class="upload">${icon("upload")}${text}
+      <input type="file" name="${path}" aria-label="${text}" ${accept ? `accept="${accept}"` : ""}></label>`;
+  }
+
+  function fileField(path, label) {
+    const key = get(path) || "";
+    const isResource = path.endsWith(".file");
+    const item = get(path.slice(0, path.lastIndexOf(".")));
+    const name = uploads.get(key)?.file.name || (isResource && item.filename) || key.split("/").pop();
+    return stack(
+      `<div class="row">${upload(path, `${key ? "更换" : "选择"}${label}`, path.endsWith(".pdf") ? ".pdf" : "")}
+        <span class="file-name">${escape(name || "尚未选择文件")}</span>
+        ${key && !isResource ? button("移除", `data-clear="${path}"`) : ""}</div>`,
+      isResource || uploads.has(key) ? "" : field(path, `${label}链接`, { placeholder: "也可以填写完整网址或站内文件路径" })
+    );
+  }
+
+  function profilePanel() {
+    const image = get("profile.avatar") || "assets/avatar.svg";
+    const base = location.origin + "/preview/";
+    const src = uploads.get(image)?.url || (URL.canParse(image, base) ? new URL(image, base).href : "/assets/avatar.svg");
+    return `<div class="portrait">
+        <img src="${escape(src)}" alt="当前头像">
+        <div><div class="actions">${upload("profile.avatar", "选择头像", ".png,.jpg,.jpeg,.webp,.gif")}
+          ${button("使用默认头像", 'data-clear="profile.avatar"')}</div>
+          <p class="minor">建议使用 5∶6 的竖版图片</p></div>
+      </div>` +
+      group("身份信息", stack(
+        bilingual("profile.name", "姓名"),
+        bilingual("profile.company", "单位"),
+        bilingual("profile.position", "职位")
+      )) +
+      group("联系方式", stack(field("profile.email", "电子邮箱", { type: "email" }),
+        bilingual("profile.office", "办公地址")));
+  }
+
+  function settingsPanel() {
+    const opts = draft.profile.settings;
+    return group("默认显示", stack(
+      grid(field("profile.settings.language", "语言", { values: [["zh", "中文"], ["en", "English"]] }),
+        field("profile.settings.theme", "主题", { values: [["light", "浅色"], ["dark", "深色"]] })),
+      field("profile.updated", "页脚更新月份", { type: "month", hint: "留空时隐藏更新日期。" })
+    )) + group("顶部导航", stack(
+      grid(...Object.entries(routes).map(([key, label]) =>
+        check(`profile.settings.hidden.${key}`, label, !opts.hidden.includes(key)))),
+      help("取消勾选会隐藏栏目，导出时也会省略该栏目的内容。本机仍保留原始资料。")
+    )) + group("论文搜索", grid(...Object.entries(searchOptions).map(([key, label]) =>
+      check(`paperSearch.${key}`, label)))) +
+      group("模板与资料", stack(
+        help("恢复示例会载入原始资料、设置和四份附件。清空资料会保留现有设置和资源分类。两种操作都先修改草稿，保存前可以撤销。"),
+        `<div class="row">${button("恢复示例", 'id="restore-example"', "outline")}
+          ${button("清空资料草稿", 'id="blank"', "outline danger")}</div>`));
+  }
+
+  function newItem(type) {
+    switch (type) {
+      case "experience": return { start: "", end: "", institution: pair(), position: pair() };
+      case "education": return { start: "", end: "", institution: pair(), degree: pair() };
+      case "newsItems": return { id: crypto.randomUUID(), type: "blog", date: today(), title: pair(), body: pair() };
+      case "publications": return { status: "working", year: new Date().getFullYear(), title: pair(),
+        authors: { zh: [], en: [] }, venue: pair() };
+      case "teaching": return { university: pair(), courses: [] };
+      case "courses": return { title: pair(), term: pair(), code: "", level: pair() };
+      case "studentGroups": return { title: pair(), students: [] };
+      case "students": return { name: pair(), year: "", topic: pair() };
+      case "resources": return { id: crypto.randomUUID(), title: pair(), category: "other", file: "" };
+    }
+  }
+
+  function contents(path, type, item) {
+    const one = (key, label, opts) => field(`${path}.${key}`, label, opts);
+    const both = (key, label, opts) => bilingual(`${path}.${key}`, label, opts);
+    switch (type) {
+      case "experience":
+      case "education": {
+        const work = type === "experience";
+        return both("institution", work ? "单位" : "学校") +
+          both(work ? "position" : "degree", work ? "职位" : "学位及专业") +
+          grid(one("start", "开始时间", { placeholder: "2024" }), one("end", "结束时间", { placeholder: "至今" }));
+      }
+      case "newsItems":
+        return grid(one("type", "分类", { values: [["blog", "博客"], ["research", "研究动态"]] }),
+          one("date", "日期", { type: "date" })) + both("title", "标题") +
+          both("body", "正文", { rows: 6, placeholder: "段落之间留一个空行" }) +
+          both("summary", "摘要", { rows: 3, placeholder: "默认使用正文首段" }) +
+          one("url", "相关链接", { placeholder: "https:// 或 #research" });
+      case "publications":
+        return grid(one("status", "发表状态", { values: [["working", "工作论文"], ["published", "已发表论文"]] }),
+          one("year", "年份", { type: "number" })) +
+          both("title", "标题", { rows: 2 }) +
+          both("authors", "作者", { rows: 3, split: "lines", placeholder: "每行一位作者" }) +
+          both("venue", "期刊或论文系列") +
+          grid(one("volume", "卷号"), one("issue", "期号")) + one("pages", "页码") +
+          both("abstract", "摘要", { rows: 5 }) +
+          both("keywords", "关键词", { rows: 3, split: "lines", placeholder: "每行一个关键词" }) +
+          fileField(`${path}.pdf`, "PDF") +
+          grid(one("url", "原文链接"), one("arxiv", "arXiv 链接"), one("code", "代码链接"), one("data", "数据链接")) +
+          one("bib", "BibTeX", { rows: 4, placeholder: "留空时按论文信息生成" });
+      case "teaching":
+        return both("university", "学校") + nested(path, "courses", "课程");
+      case "courses":
+        return both("title", "课程名称") + one("code", "课程代码") +
+          both("level", "课程级别") + both("term", "学期") +
+          both("outline", "课程简介", { rows: 4 }) + fileField(`${path}.syllabus`, "教学大纲");
+      case "studentGroups":
+        return both("title", "分组名称") + nested(path, "students", "学生");
+      case "students":
+        return both("name", "姓名") + one("year", "就读年份") + both("topic", "研究方向");
+      case "resources":
+        return fileField(`${path}.file`, "文件") +
+          grid(one("category", "资源分类", { values: choices(draft.resourceCategories) }),
+            one("keywords", "关键词", { placeholder: "如 Python、统计学" })) +
+          both("title", "资源名称", { placeholder: "留空时使用文件名" }) +
+          both("description", "说明", { rows: 3 });
+      case "resourceCategories": return bilingual(path, "分类名称");
+    }
+  }
+
+  function nested(parent, type, label) {
+    const path = parent + "." + type;
+    return `<div class="bar"><h2>${label}</h2>${add(path, label)}</div>` + entries(path);
+  }
+
+  function entryName(type, item) {
+    const date = [item.start, item.end || "至今"].join("–");
+    switch (type) {
+      case "education": return [title(item.institution), [title(item.degree), date].filter(Boolean).join(" · ")];
+      case "experience": return [title(item.institution), [title(item.position), date].filter(Boolean).join(" · ")];
+      case "newsItems": return [title(item.title), `${item.date} · ${item.type === "blog" ? "博客" : "研究动态"}`];
+      case "publications": return [title(item.title), `${item.year} · ${item.status === "published" ? "已发表" : "工作论文"}`];
+      case "teaching": return [title(item.university), `${item.courses.length} 门课程`];
+      case "courses": return [title(item.title), [item.code, title(item.term)].filter(Boolean).join(" · ")];
+      case "studentGroups": return [title(item.title), `${item.students.length} 名学生`];
+      case "students": return [title(item.name), item.year];
+      case "resources": return [title(item.title) || item.filename, title(draft.resourceCategories[item.category] || draft.resourceCategories.other)];
+      case "resourceCategories": return [title(item), item.zh && item.en ? item.en : ""];
+    }
+  }
+
+  function summary(type, record) {
+    const [name, detail] = entryName(type, record);
+    return `<span>${escape(name || "待填写")}${detail ? `<small>${escape(detail)}</small>` : ""}</span>`;
+  }
+
+  function entries(path) {
+    const type = path.split(".").at(-1);
+    const records = Object.entries(get(path));
+    if (!records.length) return '<p class="empty">还没有内容，点击上方的添加按钮开始。</p>';
+    return records.map(([key, record], i) => {
+      const id = `${path}.${key}`;
+      const reserved = type === "resourceCategories" && key === "other";
+      const move = (amount, label, iconName, disabled) => button(icon(iconName),
+        `data-move="${escape(id)}" data-by="${amount}" title="${label}" aria-label="${label}" ${disabled ? "disabled" : ""}`, "icon");
+      return `<details class="entry" data-entry="${escape(id)}">
+        <summary>${summary(type, record)}</summary>
+        <div class="entry-content stack">
+          ${contents(id, type, record)}
+          <div class="bar">
+            <div class="actions tight">${move(-1, "上移", "up", i === 0)}${move(1, "下移", "down", i === records.length - 1)}</div>
+            ${reserved ? '<span class="minor">默认分类</span>' :
+              button("删除", `data-remove="${escape(id)}"`, "danger")}
+          </div>
+        </div>
+      </details>`;
+    }).join("");
+  }
+
+  function renderPanel(open = []) {
+    const [name, , intro, noun, route] = panels[current];
+    $("#welcome").hidden = initialized || current !== "profile";
+    let body;
+    switch (current) {
+      case "profile": body = profilePanel(); break;
+      case "bio": body = stack(bilingual("profile.bio", "个人简介", { rows: 8, split: "paragraph" }),
+        bilingual("profile.interests", "研究方向", { rows: 3 })); break;
+      case "socialLinks": body = stack(...Object.entries(socialLabels).map(([key, label]) =>
+        field(`socialLinks.${key}`, label, { placeholder: "https://", type: "url" }))); break;
+      case "settings": body = settingsPanel(); break;
+      default: body = entries(current);
+    }
+    const disabled = draft.profile.settings.hidden.includes(route);
+    $("#panel").innerHTML = `<div class="head"><h1>${name}</h1>${noun ? add(current, noun) : ""}</div>
+      <p class="intro">${intro}${disabled ? " 此栏目已隐藏，可在网站设置中开启。" : ""}</p>${body}`;
+    for (const el of document.querySelectorAll("[data-entry]")) el.open = open.includes(el.dataset.entry);
+    navigation();
+  }
+
+  const openEntries = () => Array.from(document.querySelectorAll(".entry[open]"), el => el.dataset.entry);
+  function moveOrEdit(action, path, offset) {
+    let focus = "";
+    const ancestors = [];
+    if (action === "add") {
+      const type = path.split(".").at(-1);
+      if (type === "resourceCategories") {
+        const key = "category-" + crypto.randomUUID().slice(0, 8);
+        draft.resourceCategories = { [key]: pair(), ...draft.resourceCategories };
+        focus = path + "." + key;
+      } else {
+        get(path).unshift(newItem(type));
+        focus = path + ".0";
+      }
+    } else {
+      const list = path.slice(0, path.lastIndexOf("."));
+      const key = path.slice(list.length + 1);
+      const items = get(list);
+      const isArray = Array.isArray(items);
+      if (action === "remove") {
+        const message = list === "resourceCategories" ? "移除此分类？相关资源会归入「其他」。"
+          : list === "resources" ? "从资料中移除这份文件？保存后，未被引用的旧文件将转入本机备份。"
+          : "从草稿中删除这条记录及其下属内容？";
+        if (!confirm(message)) return;
+        if (isArray) items.splice(Number(key), 1);
+        else {
+          if (key === "other") return;
+          for (const item of draft.resources) if (item.category === key) item.category = "other";
+          delete items[key];
+        }
+        focus = list;
+      } else {
+        const rows = isArray ? items : Object.entries(items);
+        const index = isArray ? Number(key) : rows.findIndex(([id]) => id === key);
+        const to = index + offset;
+        if (to < 0 || to >= rows.length) return;
+        rows.splice(to, 0, rows.splice(index, 1)[0]);
+        if (!isArray) set(list, Object.fromEntries(rows));
+        focus = list + "." + (isArray ? to : key);
+      }
+    }
+    for (let p = focus; p.includes("."); p = p.slice(0, p.lastIndexOf("."))) ancestors.push(p);
+    renderPanel(ancestors);
+    const selected = $(`[data-entry="${CSS.escape(focus)}"]`);
+    selected?.scrollIntoView({ block: "nearest" });
+    if (action === "add") selected?.querySelector("input:not([type=file]),textarea,select")?.focus();
+    changed();
+  }
+
+  function showPanel(key) {
+    if (!Object.hasOwn(panels, key)) return;
+    current = key;
+    history.replaceState(null, "", "#" + key);
+    renderPanel();
+    menu(false);
+    window.scrollTo(0, 0);
+    showPreview();
+  }
+
+  function menu(open) {
+    $("#sidebar").classList.toggle("open", open);
+    $("#shade").hidden = !open;
+    $("#menu").setAttribute("aria-expanded", String(open));
+  }
+
+  function updateStatus(message = "") {
+    clearTimeout(statusTimer);
+    dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+    $("#save").disabled = !dirty || !!operation;
+    $("#discard").disabled = !dirty || !!operation;
+    $("#export").disabled = !!operation;
+    $("#fields").inert = !!operation || document.body.classList.contains("expanded");
+    const status = $("#status");
+    status.textContent = operation || (dirty ? "有未保存的修改" : message || "已与本机同步");
+    status.className = dirty ? "dirty" : message ? "saved" : "";
+    if (message) statusTimer = setTimeout(() => updateStatus(), 2400);
+    $("#save").lastChild.textContent = operation === "正在保存…" ? "保存中…" : "保存到本机";
+  }
+
+  function notice(message) {
+    clearTimeout(noticeTimer);
+    $("#notice span").textContent = message;
+    $("#notice").hidden = false;
+    noticeTimer = setTimeout(() => { $("#notice").hidden = true; }, 6500);
+  }
+  $("#notice button").onclick = () => { $("#notice").hidden = true; };
+
+  function error(text) {
+    const el = $("#error");
+    el.textContent = text;
+    el.hidden = !text;
+    if (text) el.scrollIntoView({ block: "nearest" });
+  }
+
+  function changed() {
+    if (uploads.size) {
+      const active = attachmentKeys(draft);
+      for (const [key, upload] of uploads) {
+        if (active.has(key)) continue;
+        URL.revokeObjectURL(upload.url);
+        uploads.delete(key);
+      }
+    }
+    error("");
+    updateStatus();
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(showPreview, 260);
+  }
+
+  // The preview uses the visitor page and styles. Only data is replaced, never the files on disk.
+  const frame = $("#preview");
+  const stage = $("#stage");
+  function sizePreview() {
+    const width = stage.clientWidth;
+    if (!width) return;
+    const height = stage.clientHeight;
+    const base = device === "mobile" ? Math.min(width, 390) : Math.max(950, width);
+    const scale = Math.min(1, width / base);
+    const visibleHeight = device === "mobile" ? Math.min(844, height) : height;
+    $("#paper").style.width = `${Math.floor(base * scale)}px`;
+    $("#paper").style.height = `${visibleHeight}px`;
+    frame.style.width = `${base}px`;
+    frame.style.height = `${Math.ceil(visibleHeight / scale)}px`;
+    frame.style.transform = `scale(${scale})`;
+  }
+
+  function showPreview() {
+    clearTimeout(previewTimer);
+    if (!previewHTML) return;
+    const { settings } = draft.profile;
+    let route = panels[current][4] || "home";
+    const activePost = $(".entry[open]")?.dataset.entry;
+    if (current === "newsItems" && activePost && get(activePost)?.id) {
+      route = "news/" + encodeURIComponent(get(activePost).id);
+    }
+    const config = { route, language: previewLanguage, theme: settings.theme };
+    const data = JSON.stringify(draft, (_, value) => uploads.get(value)?.url || value).replaceAll("<", "\\u003c");
+    const source = `<script>
+      window.__homepagePreview = ${JSON.stringify(config).replaceAll("<", "\\u003c")};
+      const {${Object.keys(initial).join(",")}} = ${data};
+    </script>`;
+    frame.srcdoc = previewHTML.replace("</head>", () => source + "</head>");
+    for (const key of ["zh", "en"]) $("#" + key).setAttribute("aria-pressed", String(previewLanguage === key));
+    for (const key of ["desktop", "mobile"]) $("#" + key).setAttribute("aria-pressed", String(device === key));
+    $("#hint").textContent = settings.hidden.includes(panels[current][4])
+      ? "此栏目已隐藏，预览显示首页。"
+      : "预览会随输入更新，保存后访客视图才会变化。";
+  }
+
+  frame.addEventListener("load", () => {
+    const page = frame.contentDocument;
+    if (!page || !page.querySelector("main")) return;
+    page.addEventListener("click", event => {
+      const link = event.target.closest('a[href^="#"]');
+      if (link) {
+        event.preventDefault();
+        frame.contentWindow.location.hash = link.getAttribute("href");
+      }
+      if (event.target.closest("#lang-toggle")) {
+        previewLanguage = page.documentElement.lang === "en" ? "en" : "zh";
+        for (const key of ["zh", "en"]) $("#" + key).setAttribute("aria-pressed", String(key === previewLanguage));
+      }
+    });
+    if (["experience", "education", "socialLinks"].includes(current)) {
+      const selector = current === "socialLinks" ? ".social-links" : ".profile-history";
+      page.querySelector(selector)?.scrollIntoView({ block: "nearest" });
+    }
+  });
+
+  function expand(active) {
+    document.body.classList.toggle("expanded", active);
+    $("#fields").inert = active || !!operation;
+    $("#sidebar").inert = active;
+    $(".top").inert = active;
+    sizePreview();
+    if (active) $("#close").focus();
+  }
+
+  function closeFiles() {
+    for (const { url } of uploads.values()) URL.revokeObjectURL(url);
+    uploads.clear();
+  }
+
+  function attachmentKeys(data) {
+    return new Set([data.profile.avatar, ...data.resources.map(item => item.file),
+      ...data.publications.map(paper => paper.pdf),
+      ...data.teaching.flatMap(school => school.courses.map(course => course.syllabus))]);
+  }
+
+  function selectFile(input) {
+    const path = input.name;
+    const file = input.files[0];
+    if (!file) return;
+    if (file.size > 50 * 1024 * 1024) {
+      input.value = "";
+      return error("请选择不超过 50 MB 的文件。");
+    }
+    const avatar = path === "profile.avatar";
+    if (avatar && !/\.(png|jpe?g|gif|webp)$/i.test(file.name)) return error("头像请使用 PNG、JPG、WebP 或 GIF 图片。");
+    if (path.endsWith(".pdf") && !/\.pdf$/i.test(file.name)) return error("论文附件请使用 PDF 文件。");
+    const key = "upload:" + crypto.randomUUID();
+    const url = URL.createObjectURL(avatar ? file : new Blob([file], { type: "application/octet-stream" }));
+    uploads.set(key, { file, url });
+    set(path, key);
+    if (path.endsWith(".file")) {
+      const record = get(path.slice(0, -5));
+      record.filename = file.name;
+      record.bytes = file.size;
+    }
+    renderPanel(openEntries());
+    changed();
+  }
+
+  $("#fields").addEventListener("submit", event => event.preventDefault());
+  $("#fields").addEventListener("input", event => {
+    const input = event.target;
+    if (!input.name || input.type === "file") return;
+    const path = input.name;
+    const text = input.value;
+    if (path.startsWith("profile.settings.hidden.")) {
+      const page = path.split(".").at(-1);
+      const hidden = new Set(draft.profile.settings.hidden);
+      if (input.checked) hidden.delete(page);
+      else hidden.add(page);
+      draft.profile.settings.hidden = [...hidden];
+    } else if (input.type === "checkbox") {
+      set(path, input.checked);
+    } else if (input.dataset.split) {
+      const separator = input.dataset.split === "lines" ? /\r?\n/ : /\n\s*\n/;
+      set(path, text.split(separator).map(line => line.trim()).filter(Boolean));
+    } else {
+      set(path, input.type === "number" && text ? Number(text) : text);
+    }
+    if (path === "profile.settings.language") previewLanguage = text;
+    if (path.endsWith(".en")) previewLanguage = "en";
+    if (path.endsWith(".zh")) previewLanguage = "zh";
+    const entry = input.closest("[data-entry]");
+    if (entry) {
+      const name = entry.dataset.entry;
+      entry.querySelector("summary").innerHTML = summary(name.split(".").at(-2), get(name));
+    }
+    changed();
+  });
+
+  $("#fields").addEventListener("change", event => {
+    if (event.target.type === "file") selectFile(event.target);
+  });
+  $("#fields").addEventListener("toggle", event => {
+    if (current !== "newsItems") return;
+    if (event.target.open) {
+      for (const other of document.querySelectorAll(".entry[open]")) {
+        if (other !== event.target) other.open = false;
+      }
+    }
+    showPreview();
+  }, true);
+
+  function startBlank() {
+    if (!confirm("将清空草稿中的个人资料、链接、经历和全部栏目内容。网站设置与分类会保留。未保存的内容会丢失，保存前可撤销到上次保存的版本。继续吗？")) return;
+    acknowledge();
+    draft.profile = { name: pair(), company: pair(), position: pair(), office: pair(), email: "",
+      avatar: "assets/avatar.svg", bio: { zh: [], en: [] }, updated: today().slice(0, 7),
+      settings: draft.profile.settings };
+    for (const key of Object.keys(draft)) if (Array.isArray(draft[key])) draft[key] = [];
+    for (const key of Object.keys(draft.socialLinks)) draft.socialLinks[key] = "";
+    closeFiles();
+    showPanel("profile");
+    changed();
+    $('[name="profile.name.zh"]').focus();
+  }
+
+  $("#fields").addEventListener("click", event => {
+    const target = event.target.closest("button");
+    if (!target || operation) return;
+    const { add, remove, move, by, clear } = target.dataset;
+    if (add) return moveOrEdit("add", add);
+    if (remove) return moveOrEdit("remove", remove);
+    if (move) return moveOrEdit("move", move, Number(by));
+    if (target.id === "keep-example") return acknowledge();
+    if (target.id === "blank" || target.id === "start-blank") return startBlank();
+    if (target.id === "restore-example") return restoreExample();
+    if (clear) {
+      set(clear, clear === "profile.avatar" ? "assets/avatar.svg" : "");
+      renderPanel(openEntries());
+      changed();
+    }
+  });
+  $("#panels").addEventListener("click", event => {
+    const key = event.target.closest("[data-panel]")?.dataset.panel;
+    if (key && !operation) showPanel(key);
+  });
+  $("#menu").onclick = () => menu(!$("#sidebar").classList.contains("open"));
+  $("#shade").onclick = () => menu(false);
+  $("#expand").onclick = $("#showPreview").onclick = () => expand(true);
+  $("#close").onclick = () => expand(false);
+  for (const lang of ["en", "zh"]) $("#" + lang).onclick = () => { previewLanguage = lang; showPreview(); };
+  for (const mode of ["desktop", "mobile"]) $("#" + mode).onclick = () => {
+    device = mode;
+    sizePreview();
+    showPreview();
+  };
+  new ResizeObserver(sizePreview).observe(stage);
+  window.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      menu(false);
+      expand(false);
+    }
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      if (!document.body.classList.contains("expanded")) $("#save").click();
+    }
+  });
+  window.addEventListener("beforeunload", event => {
+    if (!dirty) return;
+    event.preventDefault();
+    event.returnValue = "";
+  });
+  $("#discard").onclick = () => {
+    if (!dirty || !confirm("撤销所有未保存的修改，回到上次保存的内容？")) return;
+    closeFiles();
+    draft = structuredClone(saved);
+    error("");
+    updateStatus("已撤销修改");
+    showPanel(current);
+  };
+
+  // Point to the offending row even if a different panel is currently open.
+  function validate(data) {
+    function invalid(path, message) {
+      const [root, key] = path.split(".");
+      const panel = root === "profile" && key === "bio" ? "bio" : root;
+      showPanel(panel);
+      const input = document.getElementsByName(path)[0] || document.getElementsByName(path + ".zh")[0];
+      if (input) {
+        for (let parent = input.closest("details"); parent; parent = parent.parentElement.closest("details")) parent.open = true;
+        input.focus();
+        input.scrollIntoView({ block: "center" });
+      }
+      error(message);
+      return false;
+    }
+    const any = value => [value?.en, value?.zh].some(s => (Array.isArray(s) ? s.join("") : s || "").trim());
+    const web = value => /^https?:\/\//i.test(value) && URL.canParse(value);
+    if (!any(data.profile.name)) return invalid("profile.name", "请至少填写一种语言的姓名。");
+    if (data.profile.email && !/^[^\s@]+@[^\s@]+$/.test(data.profile.email)) return invalid("profile.email", "请检查电子邮箱。");
+    for (const [key, url] of Object.entries(data.socialLinks)) {
+      if (url && !web(url)) return invalid(`socialLinks.${key}`, "请填写以 https:// 或 http:// 开头的个人网址。");
+    }
+    for (const name of ["education", "experience"]) {
+      for (const [i, item] of data[name].entries()) {
+        const role = name === "education" ? "degree" : "position";
+        if (!any(item.institution)) return invalid(`${name}.${i}.institution`, "请填写学校或单位名称。");
+        if (!any(item[role])) return invalid(`${name}.${i}.${role}`, "请填写学位或职位。");
+      }
+    }
+    for (const [i, post] of data.newsItems.entries()) {
+      const row = `newsItems.${i}`;
+      if (!post.date) return invalid(row + ".date", "请填写文章日期。");
+      if (!any(post.title)) return invalid(row + ".title", "请填写文章标题。");
+      if (!any(post.body)) return invalid(row + ".body", "请填写正文。");
+      if (post.url && !web(post.url) && !/^#[a-z]+$/.test(post.url)) return invalid(row + ".url", "请填写完整网址或站内栏目链接。");
+    }
+    for (const [i, paper] of data.publications.entries()) {
+      const row = `publications.${i}`;
+      if (!/^\d{4}$/.test(paper.year)) return invalid(row + ".year", "请填写四位年份。");
+      if (!any(paper.title)) return invalid(row + ".title", "请填写论文标题。");
+      if (!any(paper.authors)) return invalid(row + ".authors", "请填写至少一位作者。");
+    }
+    for (const [i, school] of data.teaching.entries()) {
+      if (!any(school.university)) return invalid(`teaching.${i}.university`, "请填写学校名称。");
+      for (const [j, course] of school.courses.entries()) {
+        if (!any(course.title)) return invalid(`teaching.${i}.courses.${j}.title`, "请填写课程名称。");
+      }
+    }
+    for (const [i, group] of data.studentGroups.entries()) {
+      if (!any(group.title)) return invalid(`studentGroups.${i}.title`, "请填写学生分组名称。");
+      for (const [j, student] of group.students.entries()) {
+        if (!any(student.name)) return invalid(`studentGroups.${i}.students.${j}.name`, "请填写学生姓名。");
+      }
+    }
+    for (const [key, name] of Object.entries(data.resourceCategories)) {
+      if (!any(name)) return invalid(`resourceCategories.${key}`, "请填写分类名称。");
+    }
+    for (const [i, resource] of data.resources.entries()) {
+      if (!resource.file) return invalid(`resources.${i}.file`, "请选择资源文件。");
+      if (!any(resource.title)) {
+        const name = resource.filename || resource.file.split("/").pop();
+        resource.title = { zh: name, en: name };
+      }
+    }
+    return true;
+  }
+
+  const messages = {
+    conflict: "项目已被其他窗口更新。请先复制当前修改，再刷新本页并重新填写，避免覆盖新版本。",
+    invalid_data: "资料未通过检查，请核对日期、姓名和条目内容。",
+    invalid_url: "请检查填写的网址。外链需以 http:// 或 https:// 开头，站内文件请用相对路径。",
+    invalid_form: "提交内容不完整，请检查填写的资料。",
+    missing_file: "缺少附件，请重新选择文件。",
+    example_unavailable: "找不到完整的示例资料，请检查 tools/example 文件夹。当前资料没有改变。",
+    missing_asset: "导出失败。请检查头像、论文、课程和资源的本机文件是否都在 assets 文件夹内，且链接正确。",
+    export_failed: "导出失败，请检查网站文件和可用磁盘空间。",
+    invalid_file: "附件格式有误，请检查头像或论文文件。",
+    too_large: "单个文件最大 50 MB，每次保存的内容合计不能超过 160 MB。请分批保存。",
+    forbidden: "本机编辑器可能已重启。请先复制草稿，再刷新页面。",
+    write_failed: "保存失败，请检查项目文件的格式、写入权限和磁盘空间。",
+    offline: "无法连接本机服务。请确认启动编辑的终端仍在运行。"
+  };
+
+  async function save() {
+    if (!dirty || operation) return;
+    const data = structuredClone(draft);
+    if (!validate(data)) return;
+    const changedKeys = Object.keys(data).filter(key => JSON.stringify(data[key]) !== JSON.stringify(saved[key]));
+    const payload = new FormData();
+    payload.set("revision", revision);
+    payload.set("changed", JSON.stringify(changedKeys));
+    payload.set("data", JSON.stringify(data));
+    let size = 0;
+    for (const key of attachmentKeys(data)) {
+      const upload = uploads.get(key);
+      if (!upload || key.startsWith("example:")) continue;
+      size += upload.file.size;
+      payload.set(key, upload.file);
+    }
+    if (size > 160 * 1024 * 1024) return error(messages.too_large);
+    operation = "正在保存…";
+    error("");
+    updateStatus();
+    let result;
+    try {
+      const response = await fetch("/api/save", {
+        method: "POST", headers: { "X-Editor-Token": token }, body: payload
+      });
+      result = await response.json();
+    } catch {
+      result = { ok: false, error: "offline" };
+    }
+    operation = "";
+    if (!result.ok) {
+      updateStatus();
+      return error(messages[result.error] || messages.write_failed);
+    }
+    revision = result.revision;
+    acknowledge();
+    Object.assign(saved, result.data);
+    draft = structuredClone(saved);
+    closeFiles();
+    renderPanel(openEntries());
+    showPreview();
+    updateStatus("已保存到本机");
+    return true;
+  }
+
+  async function restoreExample() {
+    if (!confirm("将原始示例、网站设置和四份附件载入草稿？未保存的修改会丢失。保存前可撤销到上次保存的版本。")) return;
+    operation = "正在载入示例…";
+    error("");
+    updateStatus();
+    const staged = new Map();
+    try {
+      const response = await fetch("/api/example", { method: "POST", headers: { "X-Editor-Token": token } });
+      const result = await response.json();
+      if (!result.ok) return error(messages[result.error] || messages.example_unavailable);
+      const data = result.data;
+      data.profile.settings = { language: "en", theme: "light", hidden: [], ...data.profile.settings };
+      for (const [key, encoded] of Object.entries(result.files)) {
+        const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+        const file = new File([bytes], key.slice("example:".length), { type: "application/octet-stream" });
+        staged.set(key, { file, url: URL.createObjectURL(file) });
+      }
+      closeFiles();
+      for (const [key, value] of staged) uploads.set(key, value);
+      draft = data;
+      acknowledge();
+      showPanel("profile");
+    } catch (err) {
+      for (const { url } of staged.values()) URL.revokeObjectURL(url);
+      return error(err instanceof TypeError ? messages.offline : messages.example_unavailable);
+    } finally {
+      operation = "";
+      updateStatus();
+    }
+    notice(dirty ? "已载入示例草稿。保存后才会替换本机资料。" : "当前资料已经是原始示例。");
+  }
+
+  async function downloadSite() {
+    if (operation) return;
+    if (dirty && (!confirm("有未保存的修改。先保存到本机，再导出网站？") || !await save())) return;
+    operation = "正在导出…";
+    error("");
+    updateStatus();
+    try {
+      const form = new FormData();
+      form.set("revision", revision);
+      form.set("data", JSON.stringify(saved));
+      const response = await fetch("/api/export", {
+        method: "POST", headers: { "X-Editor-Token": token }, body: form
+      });
+      if (!response.ok) {
+        const result = await response.json();
+        if (result.error === "too_large") return error("导出包过大。请减少附件，确保总大小小于 4 GiB，文件数少于 65,535。");
+        return error(result.error === "write_failed" ? messages.export_failed : messages[result.error] || messages.export_failed);
+      }
+      const link = document.createElement("a");
+      link.download = "homepage-site.zip";
+      link.href = URL.createObjectURL(await response.blob());
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      notice("已生成 homepage-site.zip。解压后可上传到 GitHub Pages，网站尚未发布。");
+    } catch (err) {
+      error(err instanceof TypeError ? messages.offline : messages.export_failed);
+    } finally {
+      operation = "";
+      updateStatus();
+    }
+  }
+
+  $("#export").onclick = downloadSite;
+  $("#save").onclick = save;
+  async function start() {
+    const response = await fetch("/preview/");
+    if (!response.ok) throw Error("preview");
+    // Use the actual template while keeping draft data out of the served site.
+    previewHTML = (await response.text())
+      .replace(/<script defer src="content(?:\/[^"]+)?\.js"><\/script>/g, "")
+      .replace(/(src|href)="(?!#|\/)/g, '$1="/preview/')
+      .replace("<head>", `<head><base href="${location.origin}/preview/">`);
+    renderPanel();
+    updateStatus();
+    $("#startup").hidden = true;
+    $("#app").hidden = false;
+    sizePreview();
+    showPreview();
+  }
+  start().catch(() => {
+    $("#startup").textContent = "管理页加载失败，请检查本机编辑器和项目文件，然后刷新页面。";
+  });
+})();

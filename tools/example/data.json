@@ -1,0 +1,579 @@
+{
+  "profile": {
+    "name": {
+      "en": "Yichen Lin",
+      "zh": "林奕辰"
+    },
+    "company": {
+      "en": "Mingyuan University",
+      "zh": "明远大学"
+    },
+    "position": {
+      "en": "Assistant Professor",
+      "zh": "助理教授"
+    },
+    "email": "yichen.lin@example.edu",
+    "office": {
+      "en": "Room 406, Science Building",
+      "zh": "理科楼 406 室"
+    },
+    "avatar": "assets/avatar.svg",
+    "updated": "2026-12",
+    "bio": {
+      "en": [
+        "I am an Assistant Professor in the Department of Statistics and Data Science at **Mingyuan University**. My research interests include high-dimensional statistics, statistical machine learning, and causal inference.",
+        "I study how to identify reliable predictors when a dataset contains many more variables than observations. In particular, I am interested in how well a model trained on one population performs in another."
+      ],
+      "zh": [
+        "我现任**明远大学**统计与数据科学系助理教授，主要研究高维统计、统计机器学习和因果推断。",
+        "当数据中的变量数远多于样本量时，哪些变量仍然具有可靠的预测能力？我尤其关注模型在不同人群中的表现，以及如何判断一个人群中发现的规律能否推广到另一个人群。"
+      ]
+    }
+  },
+  "education": [
+    {
+      "start": "2017",
+      "end": "2022",
+      "institution": {
+        "en": "Northlake University",
+        "zh": "北湖大学"
+      },
+      "degree": {
+        "en": "Ph.D. in Statistics",
+        "zh": "统计学博士"
+      }
+    },
+    {
+      "start": "2013",
+      "end": "2017",
+      "institution": {
+        "en": "Jiangzhou University",
+        "zh": "江州大学"
+      },
+      "degree": {
+        "en": "B.S. in Mathematics",
+        "zh": "数学学士"
+      }
+    }
+  ],
+  "experience": [
+    {
+      "start": "2024",
+      "end": "",
+      "institution": {
+        "en": "Mingyuan University",
+        "zh": "明远大学"
+      },
+      "position": {
+        "en": "Assistant Professor",
+        "zh": "助理教授"
+      }
+    },
+    {
+      "start": "2022",
+      "end": "2024",
+      "institution": {
+        "en": "Westbridge University",
+        "zh": "西桥大学"
+      },
+      "position": {
+        "en": "Postdoctoral Fellow",
+        "zh": "博士后研究员"
+      }
+    }
+  ],
+  "socialLinks": {
+    "googleScholar": "https://scholar.google.com/",
+    "orcid": "https://orcid.org/",
+    "github": "https://github.com/",
+    "linkedin": "https://www.linkedin.com/",
+    "arxiv": "https://arxiv.org/"
+  },
+  "teaching": [
+    {
+      "university": {
+        "en": "Mingyuan University",
+        "zh": "明远大学"
+      },
+      "courses": [
+        {
+          "term": {
+            "en": "Fall 2026",
+            "zh": "2026 年秋季"
+          },
+          "code": "STAT 501",
+          "title": {
+            "en": "Statistical Learning",
+            "zh": "统计学习"
+          },
+          "level": {
+            "en": "Graduate",
+            "zh": "研究生课程"
+          },
+          "outline": {
+            "en": "Linear models, cross-validation, regularization, decision trees, and ensemble methods. The final project compares two prediction models on a dataset chosen by the student.",
+            "zh": "内容涵盖线性模型、交叉验证、正则化、决策树与集成学习。期末项目要求学生自选数据集，比较两种模型的预测表现。"
+          }
+        },
+        {
+          "term": {
+            "en": "Spring 2026",
+            "zh": "2026 年春季"
+          },
+          "code": "STAT 302",
+          "title": {
+            "en": "Statistical Inference",
+            "zh": "统计推断"
+          },
+          "level": {
+            "en": "Undergraduate",
+            "zh": "本科生课程"
+          },
+          "outline": {
+            "en": "Point estimation, likelihood, confidence intervals, and hypothesis testing. Weekly labs use simulations in R to check the coverage of confidence intervals.",
+            "zh": "内容涵盖点估计、似然、置信区间与假设检验。每周上机课使用 R 模拟实验，检验置信区间的覆盖率。"
+          }
+        },
+        {
+          "term": {
+            "en": "Fall 2025",
+            "zh": "2025 年秋季"
+          },
+          "code": "STAT 602",
+          "title": {
+            "en": "High-Dimensional Statistics",
+            "zh": "高维统计"
+          },
+          "level": {
+            "en": "Doctoral",
+            "zh": "博士生课程"
+          },
+          "outline": {
+            "en": "Concentration inequalities, sparse regression, variable selection, and low-rank matrix estimation. Each student presents a recent paper and reproduces one numerical experiment.",
+            "zh": "内容涵盖集中不等式、稀疏回归、变量选择与低秩矩阵估计。每位学生需报告一篇近期论文，并复现其中一项数值实验。"
+          }
+        }
+      ]
+    },
+    {
+      "university": {
+        "en": "Westbridge University",
+        "zh": "西桥大学"
+      },
+      "courses": [
+        {
+          "term": {
+            "en": "Spring 2024",
+            "zh": "2024 年春季"
+          },
+          "code": "STAT 101",
+          "title": {
+            "en": "Introduction to Statistics",
+            "zh": "统计学导论"
+          },
+          "level": {
+            "en": "Undergraduate",
+            "zh": "本科生课程"
+          },
+          "outline": {
+            "en": "Sampling, study design, data visualization, and simple linear regression. Students design a survey and report what their sample can tell them about the wider population.",
+            "zh": "内容涵盖抽样、研究设计、数据可视化与一元线性回归。学生将设计问卷，并讨论可以根据样本对总体作出哪些推断。"
+          }
+        }
+      ]
+    }
+  ],
+  "studentGroups": [
+    {
+      "title": {
+        "en": "Ph.D. students",
+        "zh": "博士研究生"
+      },
+      "students": [
+        {
+          "name": {
+            "en": "Ming Zhao",
+            "zh": "赵明"
+          },
+          "year": "2025–",
+          "topic": {
+            "en": "Variable selection",
+            "zh": "变量选择"
+          }
+        },
+        {
+          "name": {
+            "en": "Jia Xu",
+            "zh": "徐佳"
+          },
+          "year": "2026–",
+          "topic": {
+            "en": "Uncertainty quantification",
+            "zh": "不确定性量化"
+          }
+        }
+      ]
+    },
+    {
+      "title": {
+        "en": "Master’s students",
+        "zh": "硕士研究生"
+      },
+      "students": [
+        {
+          "name": {
+            "en": "Zihao Wu",
+            "zh": "吴子豪"
+          },
+          "year": "2025–",
+          "topic": {
+            "en": "Causal inference",
+            "zh": "因果推断"
+          }
+        },
+        {
+          "name": {
+            "en": "Yue Li",
+            "zh": "李悦"
+          },
+          "year": "2026–",
+          "topic": {
+            "en": "Transfer learning",
+            "zh": "迁移学习"
+          }
+        }
+      ]
+    },
+    {
+      "title": {
+        "en": "Former students",
+        "zh": "已毕业学生"
+      },
+      "students": [
+        {
+          "name": {
+            "en": "Rui Chen",
+            "zh": "陈睿"
+          },
+          "year": "2024–2026",
+          "topic": {
+            "en": "Missing data methods",
+            "zh": "缺失数据分析"
+          }
+        }
+      ]
+    }
+  ],
+  "paperSearch": {
+    "enabled": true,
+    "yearFilter": true,
+    "statusFilter": true,
+    "searchAbstract": true,
+    "highlight": true,
+    "showResultCount": true
+  },
+  "publications": [
+    {
+      "status": "published",
+      "year": 2025,
+      "title": {
+        "en": "Estimating treatment effects with incomplete covariates",
+        "zh": "协变量缺失时的处理效应估计"
+      },
+      "authors": {
+        "en": [
+          "Yichen Lin",
+          "Rui Chen"
+        ],
+        "zh": [
+          "林奕辰",
+          "陈睿"
+        ]
+      },
+      "venue": {
+        "en": "Northlake Journal of Statistics",
+        "zh": "北湖统计学刊"
+      },
+      "keywords": {
+        "en": [
+          "Causal inference",
+          "Missing data"
+        ],
+        "zh": [
+          "因果推断",
+          "缺失数据"
+        ]
+      },
+      "volume": "18",
+      "issue": "2",
+      "pages": "145–163",
+      "abstract": {
+        "en": "We compare three ways of estimating treatment effects when baseline measurements are missing. Simulations trace the bias in each estimate as the chance of a missing value becomes more closely tied to treatment assignment.",
+        "zh": "当部分基线测量值缺失时，我们比较三种处理效应估计方法。模拟实验展示了缺失概率与处理分配的关联增强时，各方法估计偏差的变化。"
+      }
+    },
+    {
+      "status": "published",
+      "year": 2024,
+      "title": {
+        "en": "A comparison of resampling methods for sparse regression",
+        "zh": "稀疏回归中重抽样方法的比较"
+      },
+      "authors": {
+        "en": [
+          "Yichen Lin"
+        ],
+        "zh": [
+          "林奕辰"
+        ]
+      },
+      "venue": {
+        "en": "Westbridge Statistical Review",
+        "zh": "西桥统计评论"
+      },
+      "keywords": {
+        "en": [
+          "Bootstrap",
+          "Sparse regression"
+        ],
+        "zh": [
+          "自助法",
+          "稀疏回归"
+        ]
+      },
+      "volume": "12",
+      "issue": "4",
+      "pages": "307–326",
+      "abstract": {
+        "en": "We examine how often sparse regression selects the same variables in repeated samples. The comparison focuses on datasets where several predictors carry nearly identical information.",
+        "zh": "我们考察稀疏回归在重复抽样时选中相同变量的频率，重点比较多项预测变量携带近似信息时不同重抽样方法的表现。"
+      }
+    },
+    {
+      "status": "working",
+      "year": 2026,
+      "title": {
+        "en": "Stable variable selection across populations",
+        "zh": "跨人群的稳定变量选择"
+      },
+      "authors": {
+        "en": [
+          "Yichen Lin",
+          "Ming Zhao"
+        ],
+        "zh": [
+          "林奕辰",
+          "赵明"
+        ]
+      },
+      "venue": {
+        "en": "Mingyuan University Working Paper No. 26-01",
+        "zh": "明远大学工作论文第 26-01 号"
+      },
+      "keywords": {
+        "en": [
+          "Transfer learning",
+          "Variable selection"
+        ],
+        "zh": [
+          "迁移学习",
+          "变量选择"
+        ]
+      },
+      "abstract": {
+        "en": "A predictor that works well in one population may fail in another. We compare variable selection across several populations and study how the number of shared predictors affects prediction error in a new sample.",
+        "zh": "在一个人群中表现良好的预测变量，在另一个人群中可能失效。我们比较了多个群体中的变量选择结果，研究不同群体共有的预测变量数量如何影响新样本中的预测误差。"
+      }
+    },
+    {
+      "status": "working",
+      "year": 2026,
+      "title": {
+        "en": "Prediction intervals for small target samples",
+        "zh": "小样本目标群体的预测区间"
+      },
+      "authors": {
+        "en": [
+          "Jia Xu",
+          "Yichen Lin"
+        ],
+        "zh": [
+          "徐佳",
+          "林奕辰"
+        ]
+      },
+      "venue": {
+        "en": "Preprint",
+        "zh": "预印本"
+      },
+      "keywords": {
+        "en": [
+          "Transfer learning",
+          "Uncertainty quantification"
+        ],
+        "zh": [
+          "迁移学习",
+          "不确定性量化"
+        ]
+      },
+      "abstract": {
+        "en": "We study a setting where only a few labeled observations come from the population of interest. We use data from a related population to fit the model and reserve the target observations for calibrating prediction intervals.",
+        "zh": "当目标群体中只有少量带标签的观测时，我们利用相关群体的数据拟合模型，将目标群体中的观测保留用于校准预测区间。"
+      }
+    }
+  ],
+  "newsItems": [
+    {
+      "id": "reading-a-paper",
+      "date": "2026-12-03",
+      "type": "blog",
+      "title": {
+        "en": "Three questions I ask when reading a paper",
+        "zh": "读一篇论文时，我会先问三个问题"
+      },
+      "body": {
+        "en": "Before opening the appendix, I try to explain the research question in one sentence. If I need a whole paragraph, I usually have two questions tangled together.\n\nWho is being compared? I write down the unit of observation, the sample and the comparison group. In a school study, for example, an intervention might be assigned to schools while outcomes are measured for individual students.\n\nWhich assumption matters most? I pick the one claim that would change my interpretation if it failed. Then I look for a figure or a robustness check that speaks to that assumption.\n\nWhat would I try next? I finish the note with one concrete idea, such as repeating the analysis on an earlier cohort. The literature notes template on the Resources page has space for each of these questions.",
+        "zh": "翻开附录之前，我会先试着用一句话概括论文的研究问题。如果写了一整段还说不清，往往是因为我把两个问题混在了一起。\n\n第一，作者在比较谁？我会写下观测单位、样本范围和对照组。例如，学校推行一项新课程，分配课程的单位可能是学校，衡量效果的单位却是学生。\n\n第二，哪个假设最关键？我会挑出一个一旦不成立就会改变结论的假设，再去找作者用了哪张图、哪项检验来回应这个问题。\n\n第三，下一步可以尝试什么？我会留下一条具体的想法，比如把分析换到更早一届的学生中再做一次。资源页的文献阅读记录表可以用来整理这些笔记。"
+      },
+      "url": "#resources"
+    },
+    {
+      "id": "prediction-intervals",
+      "date": "2026-11-16",
+      "type": "research",
+      "title": {
+        "en": "New preprint on prediction intervals for small samples",
+        "zh": "新预印本上线，探讨小样本中的预测区间"
+      },
+      "body": {
+        "en": "How can we assess prediction uncertainty when only a handful of observations come from the group we care about? In a new preprint with Jia Xu, we investigate how to make the most of these observations.\n\nWe use a related population to train the model and hold the smaller sample back for calibration. The abstract and citation are available under Working Papers on the Research page.",
+        "zh": "如果目标群体只有少量带标签的样本，怎样评估预测中的不确定性？我和徐佳在新预印本中讨论了这些样本应该用在哪一步。\n\n我们用相关群体的数据训练模型，把目标群体中有限的样本留给区间校准。论文摘要和引用信息已放在研究页的「工作论文」部分。"
+      },
+      "url": "#research"
+    },
+    {
+      "id": "replication-notes",
+      "date": "2026-09-24",
+      "type": "blog",
+      "title": {
+        "en": "A fresh folder is my first reproducibility check",
+        "zh": "复现自己的研究，从一个空文件夹开始"
+      },
+      "body": {
+        "en": "When I think an analysis is finished, I copy the files I plan to share into a new folder. I open a fresh session and follow the instructions as if I had never seen the project.\n\nThis caught a small mistake in a recent exercise. The plotting script used an intermediate table that existed only in my workspace. The first run failed, and the missing step was easy to find.\n\nI now record the command that creates each table and the file it should produce. A short checklist for this exercise is available on the Resources page.",
+        "zh": "当我觉得分析已经完成时，会把准备分享的文件复制到一个新文件夹，然后重启分析环境，照着自己写的说明从头运行。\n\n有一次，画图脚本用到了一张只存在于旧工作区里的中间表。换到空文件夹后，程序第一遍就报错了，我很快找到了说明里漏掉的步骤。\n\n现在我会记下每张表格的生成命令和预期输出文件名。资源页里放了一份可以直接使用的复现清单。"
+      },
+      "url": "#resources"
+    },
+    {
+      "id": "variable-selection",
+      "date": "2026-06-08",
+      "type": "research",
+      "title": {
+        "en": "Working paper on variable selection across populations",
+        "zh": "工作论文更新，研究跨人群的稳定变量选择"
+      },
+      "body": {
+        "en": "Ming Zhao and I have updated our working paper on how to identify predictors that remain useful across populations.\n\nThe new draft follows the same predictors across several samples. It contrasts variables selected in nearly every sample with those selected in just one. The Research page includes the updated abstract.",
+        "zh": "我和赵明更新了关于跨人群变量选择的工作论文，讨论如何找出在不同人群中都有预测能力的变量。\n\n新稿跟踪同一组变量在多个样本中的表现，将几乎每次都被选中的变量与仅在一个样本里被选中的变量进行比较。更新后的摘要可以在研究页查看。"
+      },
+      "url": "#research"
+    }
+  ],
+  "resourceCategories": {
+    "cv": {
+      "en": "CV",
+      "zh": "个人简历"
+    },
+    "reading": {
+      "en": "Literature review",
+      "zh": "文献阅读"
+    },
+    "research": {
+      "en": "Research tools",
+      "zh": "研究工具"
+    },
+    "talks": {
+      "en": "Seminars",
+      "zh": "学术报告"
+    },
+    "data": {
+      "en": "Datasets",
+      "zh": "数据集"
+    },
+    "code": {
+      "en": "Code",
+      "zh": "代码"
+    },
+    "teaching": {
+      "en": "Teaching materials",
+      "zh": "教学资料"
+    },
+    "other": {
+      "en": "Other",
+      "zh": "其他"
+    }
+  },
+  "resources": [
+    {
+      "id": "cv",
+      "category": "cv",
+      "keywords": "个人简历 学术简历 CV curriculum vitae resume résumé",
+      "title": {
+        "en": "Curriculum Vitae (CV)",
+        "zh": "个人简历（CV）"
+      },
+      "description": {
+        "en": "A bilingual sample CV with education, appointments, publications and teaching.",
+        "zh": "中英文双语示例，包含教育经历、职业经历、学术论文和教学情况。"
+      },
+      "file": "assets/resources/yichen-lin-cv.pdf",
+      "bytes": 143372
+    },
+    {
+      "id": "literature-notes",
+      "category": "reading",
+      "keywords": "论文 精读 表格 模板 Excel paper notes template",
+      "title": {
+        "en": "Literature review spreadsheet",
+        "zh": "文献阅读记录表"
+      },
+      "description": {
+        "en": "Track research questions, assumptions, findings and page references in 16 bilingual columns.",
+        "zh": "用 16 个中英双语字段记录研究问题、关键假设、主要发现和证据所在页码。"
+      },
+      "file": "assets/resources/literature-notes.csv",
+      "bytes": 538
+    },
+    {
+      "id": "reproducibility-checklist",
+      "category": "research",
+      "keywords": "复现 数据 核对 Markdown replication research data",
+      "title": {
+        "en": "Reproducibility checklist",
+        "zh": "实证研究复现清单"
+      },
+      "description": {
+        "en": "Check the data, software environment and results before sharing a project.",
+        "zh": "分享研究项目前，逐项核对数据来源、运行环境、分析步骤和复现结果。"
+      },
+      "file": "assets/resources/reproducibility-checklist.md",
+      "bytes": 1834
+    },
+    {
+      "id": "seminar-notes",
+      "category": "talks",
+      "keywords": "讲座 会议 记录 Markdown lecture talk",
+      "title": {
+        "en": "Seminar notes template",
+        "zh": "学术报告笔记模板"
+      },
+      "description": {
+        "en": "Record the speaker’s argument, the evidence behind it and questions to follow up after the talk.",
+        "zh": "按报告观点、支撑证据和现场讨论整理笔记，记录会后值得跟进的问题。"
+      },
+      "file": "assets/resources/seminar-notes.md",
+      "bytes": 1337
+    }
+  ]
+}

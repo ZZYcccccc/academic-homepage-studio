@@ -1,0 +1,66 @@
+# Academic Homepage Studio
+
+**English** · [简体中文](README.zh-CN.md) · [User guide](docs/guide.en.md) · [MIT license](LICENSE)
+
+Build a personal academic website in English and Chinese. Edit your profile, papers and course materials on your computer, preview both languages, then export a static site for GitHub Pages.
+
+![A desktop profile in English next to the Chinese resource library on a phone in dark mode](docs/images/overview-en.png)
+
+*The profile, papers and CV are examples. The social icons point to platform homepages until you add your own links.*
+
+## Try the template
+
+Download and extract the repository, then open `index.html` in a browser. Try switching languages, searching for a paper or downloading the sample CV. The site works offline.
+
+To edit with forms, install [Node.js](https://nodejs.org/) 22 or later. The editor runs locally and uses only built-in Node.js modules. Its controls are in Chinese, with [English instructions for each section](docs/guide.en.md#find-a-setting-or-section).
+
+| Platform | Start the editor |
+| --- | --- |
+| macOS | Double-click `启动编辑.command` |
+| Windows | Double-click `启动编辑.bat` |
+| Linux | Run `sh 启动编辑.sh` in the project folder |
+
+On any platform you can also run `node tools/launch.mjs` from the project folder. Keep the terminal open. If the browser doesn’t open automatically, use the address printed in the terminal.
+
+## Make it yours
+
+1. Choose **保留现有资料** to replace the examples one at a time or **从空白开始** for a blank draft.
+2. Enter your name and affiliation. Preview the page in both languages and at phone or desktop width. When one translation is missing, the site shows the available text.
+3. Click **保存到本机** to save locally. Check **访客视图** to see the saved version. The editor keeps backups of changed data files in `.homepage-backups/`.
+
+![Local editor showing the profile form and a live preview](docs/images/editor.png)
+
+## What visitors can do
+
+- **Home** shows your affiliation, professional experience, education and academic profiles.
+- **News** collects blog posts and research updates. Each article has a shareable link.
+- **Research** groups published and working papers by year. Filter by author, keyword, year or status, then export the matching citations as BibTeX.
+- **Teaching and Students** organize courses, syllabi and student groups.
+- **Resources** lets visitors find your CV and other downloads by keyword, category and file type.
+
+Try searching for `treatment` and selecting `2025` in the sample research page.
+
+![A keyword and year filter narrow four papers down to one, with matching terms highlighted in the abstract](docs/images/research.png)
+
+## Publish your site
+
+Click **导出网站** to download `homepage-site.zip`. Extract it into an empty folder and check the links and downloads. Publish the extracted contents, including `index.html`, `.nojekyll` and the license files. [Set up GitHub Pages](docs/guide.en.md#first-deployment-to-github-pages).
+
+**Keep your working copy private.** The export includes public entries and the files they reference. It excludes the editor, backups, hidden sections and unreferenced attachments. Exporting leaves your GitHub account untouched.
+
+## Working with the files
+
+| Task | Where to look |
+| --- | --- |
+| Edit your profile, experience, education, courses or students | [content.js](content.js) |
+| Update papers, posts or downloads | [Publications](content/publications.js) · [News](content/news.js) · [Resources](content/resources.js) |
+| Change typography, layout or page behavior | [style.css](style.css) · [index.html](index.html) · [site.js](site.js) |
+| Restore examples, recover a backup or edit fields by hand | [Full user guide](docs/guide.en.md) |
+
+To run the storage and export tests, use `node --test` from the project root. The tests work in temporary folders.
+
+## License and credits
+
+The project code is available under the [MIT license](LICENSE). Authors retain their rights to the content they add. The layout takes inspiration from [Haolei Weng’s homepage](https://haoleiweng.github.io/).
+
+The bundled Roboto font uses the [SIL Open Font License 1.1](assets/roboto-LICENSE.txt). The social icons come from [Simple Icons 11.15.0](https://github.com/simple-icons/simple-icons/tree/11.15.0) with its [CC0 notice](assets/simple-icons-LICENSE.md). Brand names and marks belong to their respective owners.
