@@ -28,7 +28,8 @@
 
 ### 资料在哪里填
 
-- **首页**可修改头像、单位、职位、邮箱、地址、个人简介、研究方向和学术社交链接。职业经历与教育经历可以增删、移动，结束年份留空表示至今。
+- **首页**可修改头像、单位、职位、邮箱、地址、个人简介、研究方向和学术社交链接。职业经历与教育经历可以增删、移动。仍在任职或在读时，勾选「至今」，英文页会显示 Present。
+- **教育经历**中的学校所在地和辅修专业均可留空。辅修只填专业名，网页会自动添加「辅修」或「Minor in」。电脑上年份和地点靠右排列，手机上移到专业下方。
 - **新闻**可新增、修改或删除博客和研究动态。正文用空行分段，文章按日期从新到旧排列。
 - **研究**可管理已发表论文和工作论文、上传 PDF、设置搜索和筛选。**教学**按学校维护课程和教学大纲，**学生**按组维护名单。
 - **资源**可管理分类和附件。要更新简历，找到「个人简历（CV）」并换成自己的 PDF，或者在「个人简历」分类中添加一份。简历与首页经历需分别更新。
@@ -61,7 +62,7 @@
 | --- | --- | --- |
 | `profile` | 基本信息、简介、研究方向和网站设置 | `company` 填公司或学校，`position` 填职位。`bio` 中每个字符串是一段文字，用 `**` 包围的校名会显示为深蓝色。`updated` 填年月，如 `"2026-12"`，留空则隐藏。`interests` 填研究方向，`settings` 保存网站设置。 |
 | `experience` | 首页职业经历 | 在 [content.js](../content.js) 中填写单位 `institution`、职位 `position` 和起止年份 `start`、`end`。`end` 填 `""` 表示至今。 |
-| `education` | 首页教育经历 | 在 [content.js](../content.js) 中填写学校 `institution`、学位 `degree` 和起止年份 `start`、`end`。 |
+| `education` | 首页教育经历 | 在 [content.js](../content.js) 中填写学校 `institution`、学位及专业 `degree` 和起止年份 `start`、`end`。学校所在地 `location` 和辅修专业 `minor` 为可选双语字段。 |
 | `socialLinks` | 首页底部图标链接 | 将 Google Scholar、ORCID、GitHub、LinkedIn、arXiv 的示例网址换成你的个人主页完整网址。用 `""` 隐藏某项，调整行序即可改变显示顺序。 |
 | `newsItems` | 新闻 | 在 [content/news.js](../content/news.js) 中修改文章。`type` 填 `"blog"` 或 `"research"`。 |
 | `publications` | 研究论文 | 在 [content/publications.js](../content/publications.js) 里复制一个完整条目。页面先列已发表论文，再列工作论文。 |
@@ -70,6 +71,8 @@
 | `resources` | 下载资料 | 按 [content/resources.js](../content/resources.js) 中的条目顺序显示。 |
 
 **调整经历**时，把最新的一条放在最前面。可以复制整条记录添加更多经历，或将某一组设为 `[]` 隐藏该栏。当前单位和职位也要在 `profile` 中更新。
+
+**调整字体**时，在 [style.css](../style.css) 顶部修改 `--font-heading`（姓名、标题、校名）和 `--font-body`（正文）。浏览器按顺序选用设备上可用的字体，中文和英文可以分别指定。
 
 ### 新闻和资源
 

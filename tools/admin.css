@@ -182,6 +182,9 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); outline
   display: flex; gap: 9px; align-items: center; padding: 5px 0; font-size: 14px; cursor: pointer;
 }
 .check input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); flex: none; }
+.history-end .check { padding: 0; gap: 6px; }
+.history-end input:disabled { background: var(--soft); opacity: 1; }
+.history-end input:disabled::placeholder { color: var(--muted); }
 .entry { border: 1px solid var(--line); border-radius: 9px; background: white; margin: 12px 0; }
 .entry[open] { border-color: #d7d7e2; box-shadow: 0 3px 12px #20203006; }
 .entry summary {

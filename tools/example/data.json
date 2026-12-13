@@ -38,6 +38,10 @@
         "en": "Northlake University",
         "zh": "北湖大学"
       },
+      "location": {
+        "en": "Hangzhou, China",
+        "zh": "杭州，中国"
+      },
       "degree": {
         "en": "Ph.D. in Statistics",
         "zh": "统计学博士"
@@ -50,9 +54,17 @@
         "en": "Jiangzhou University",
         "zh": "江州大学"
       },
+      "location": {
+        "en": "Nanjing, China",
+        "zh": "南京，中国"
+      },
       "degree": {
         "en": "B.S. in Mathematics",
         "zh": "数学学士"
+      },
+      "minor": {
+        "en": "Computer Science",
+        "zh": "计算机科学"
       }
     }
   ],

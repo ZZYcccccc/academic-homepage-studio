@@ -36,7 +36,7 @@ On any platform you can also run `node tools/launch.mjs` from the project folder
 
 ## What visitors can do
 
-- **Home** shows your affiliation, professional experience, education and academic profiles.
+- **Home** shows your affiliation, professional experience, education and academic profiles. Education entries can include a location and a minor. Dates and locations move below the degree on phones.
 - **News** collects blog posts and research updates. Each article has a shareable link.
 - **Research** groups published and working papers by year. Filter by author, keyword, year or status, then export the matching citations as BibTeX.
 - **Teaching and Students** organize courses, syllabi and student groups.

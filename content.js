@@ -21,16 +21,20 @@ const profile = {
 };
 
 // 首页经历按这里的顺序显示。end 留空表示至今，整个数组写为 [] 可隐藏对应栏目。
+// 学校所在地 location 和辅修专业 minor 均可省略。只写专业名，页面会按语言添加辅修前缀。
 const education = [
   {
     start: "2017", end: "2022",
     institution: { en: "Northlake University", zh: "北湖大学" },
+    location: { en: "Hangzhou, China", zh: "杭州，中国" },
     degree: { en: "Ph.D. in Statistics", zh: "统计学博士" }
   },
   {
     start: "2013", end: "2017",
     institution: { en: "Jiangzhou University", zh: "江州大学" },
-    degree: { en: "B.S. in Mathematics", zh: "数学学士" }
+    location: { en: "Nanjing, China", zh: "南京，中国" },
+    degree: { en: "B.S. in Mathematics", zh: "数学学士" },
+    minor: { en: "Computer Science", zh: "计算机科学" }
   }
 ];
 

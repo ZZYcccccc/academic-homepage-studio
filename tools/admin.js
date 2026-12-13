@@ -75,8 +75,8 @@
   const panels = {
     profile: ["个人资料", "person", "姓名至少填写一种语言。另一种语言留空时会沿用已填内容。"],
     bio: ["个人简介", "text", "用空行分段，双星号可以突出学校名称，例如 **明远大学**。"],
-    experience: ["职业经历", "work", "将近期任职放在上方，结束时间留空表示至今。", "任职"],
-    education: ["教育经历", "degree", "按学位或学校分条填写，结束时间留空表示在读。", "学历"],
+    experience: ["职业经历", "work", "仍在任职时勾选「至今」，英文主页会显示 Present。", "任职"],
+    education: ["教育经历", "degree", "在读时勾选「至今」。学校所在地和辅修专业可留空。", "学历"],
     socialLinks: ["学术与社交链接", "link", "粘贴个人页面的完整网址。留空即可隐藏对应图标。"],
     newsItems: ["新闻", "news", "编辑博客与研究动态。访客按日期从新到旧阅读。", "文章", "news"],
     publications: ["研究", "file", "填写论文和附件。访客将看到按发表状态和年份分组的论文。", "论文", "research"],
@@ -206,7 +206,7 @@
   function newItem(type) {
     switch (type) {
       case "experience": return { start: "", end: "", institution: pair(), position: pair() };
-      case "education": return { start: "", end: "", institution: pair(), degree: pair() };
+      case "education": return { start: "", end: "", institution: pair(), location: pair(), degree: pair(), minor: pair() };
       case "newsItems": return { id: crypto.randomUUID(), type: "blog", date: today(), title: pair(), body: pair() };
       case "publications": return { status: "working", year: new Date().getFullYear(), title: pair(),
         authors: { zh: [], en: [] }, venue: pair() };
@@ -218,6 +218,21 @@
     }
   }
 
+  const isPresent = end => /^(?:至今|present)?$/i.test(String(end ?? "").trim());
+
+  function endField(path, end) {
+    const name = escape(path + ".end");
+    const ongoing = isPresent(end);
+    return `<div class="field history-end">
+      <div class="bar">
+        <label for="${name}">结束时间</label>
+        <label class="check"><input type="checkbox" data-present ${ongoing ? "checked" : ""}>至今</label>
+      </div>
+      <input id="${name}" name="${name}" type="text" placeholder="至今 / Present"
+        ${ongoing ? "disabled" : `value="${escape(end)}"`}>
+    </div>`;
+  }
+
   function contents(path, type, item) {
     const one = (key, label, opts) => field(`${path}.${key}`, label, opts);
     const both = (key, label, opts) => bilingual(`${path}.${key}`, label, opts);
@@ -226,8 +241,10 @@
       case "education": {
         const work = type === "experience";
         return both("institution", work ? "单位" : "学校") +
+          (work ? "" : both("location", "学校所在地")) +
           both(work ? "position" : "degree", work ? "职位" : "学位及专业") +
-          grid(one("start", "开始时间", { placeholder: "2024" }), one("end", "结束时间", { placeholder: "至今" }));
+          (work ? "" : both("minor", "辅修专业")) +
+          grid(one("start", "开始时间", { placeholder: work ? "2024" : "" }), endField(path, item.end));
       }
       case "newsItems":
         return grid(one("type", "分类", { values: [["blog", "博客"], ["research", "研究动态"]] }),
@@ -273,9 +290,15 @@
   }
 
   function entryName(type, item) {
-    const date = [item.start, item.end || "至今"].join("–");
+    const start = String(item.start ?? "").trim();
+    const end = String(item.end ?? "").trim();
+    const date = start || end ? [start, isPresent(end) ? "至今" : end].filter(Boolean).join("–") : "";
     switch (type) {
-      case "education": return [title(item.institution), [title(item.degree), date].filter(Boolean).join(" · ")];
+      case "education": {
+        const minor = title(item.minor).trim();
+        return [title(item.institution), [title(item.location).trim(), title(item.degree),
+          minor && "辅修" + minor, date].filter(Boolean).join(" · ")];
+      }
       case "experience": return [title(item.institution), [title(item.position), date].filter(Boolean).join(" · ")];
       case "newsItems": return [title(item.title), `${item.date} · ${item.type === "blog" ? "博客" : "研究动态"}`];
       case "publications": return [title(item.title), `${item.year} · ${item.status === "published" ? "已发表" : "工作论文"}`];
@@ -552,11 +575,22 @@
 
   $("#fields").addEventListener("submit", event => event.preventDefault());
   $("#fields").addEventListener("input", event => {
-    const input = event.target;
+    let input = event.target;
+    if (input.hasAttribute("data-present")) {
+      const ongoing = input.checked;
+      input = input.closest(".history-end").querySelector('input[type="text"]');
+      // Keep the previous date only in the form so toggling back can restore it.
+      if (ongoing) input.dataset.previous = input.value;
+      input.disabled = ongoing;
+      input.value = ongoing ? "" : input.dataset.previous || "";
+      if (!ongoing) input.focus();
+    }
     if (!input.name || input.type === "file") return;
     const path = input.name;
     const text = input.value;
-    if (path.startsWith("profile.settings.hidden.")) {
+    if (path.endsWith(".end") && isPresent(text)) {
+      set(path, "");
+    } else if (path.startsWith("profile.settings.hidden.")) {
       const page = path.split(".").at(-1);
       const hidden = new Set(draft.profile.settings.hidden);
       if (input.checked) hidden.delete(page);

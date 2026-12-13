@@ -96,6 +96,10 @@ function validate(data) {
   }
   for (const value of Object.values(socialLinks)) link(value, "external");
   for (const item of [...education, ...experience]) requireData(pair(item.institution) && pair(item.position || item.degree));
+  for (const { location, minor } of education) {
+    if (location != null) requireData(pair(location));
+    if (minor != null) requireData(pair(minor));
+  }
   for (const school of teaching) {
     requireData(pair(school.university) && records(school.courses));
     for (const course of school.courses) {

@@ -38,7 +38,7 @@ The management interface is in Chinese. The controls below are listed by their o
 | --- | --- |
 | 个人资料 · Profile | Use **选择头像** to choose a portrait. Fill in **单位** (affiliation), **职位** (position), **电子邮箱** (email) and **办公地址** (office address). |
 | 个人简介 · Biography | Write your introduction and research interests. Leave a blank line between paragraphs. |
-| 职业经历 · Experience and 教育经历 · Education | Add, remove or reorder entries. Put the latest first. Leave the end year blank for a current position or degree in progress. |
+| 职业经历 · Experience and 教育经历 · Education | List the latest entry first. Check 至今 for a current position or degree in progress. School location and minor are optional. Enter only the subject for a minor. The site adds “Minor in” or “辅修” automatically. |
 | 学术与社交链接 · Academic and social links | Paste full profile URLs. Clear a URL to hide its icon. |
 | 新闻 · News | Write blog posts and research updates. Separate paragraphs with blank lines. The latest post appears first. |
 | 研究 · Research | Manage published papers and working papers, including PDF attachments. |
@@ -119,6 +119,8 @@ You can skip this section if you use the management interface. In your working c
 - In `profile`, set `company` and `position` for the current affiliation and role. Each string in `bio.en` or `bio.zh` becomes a paragraph. Wrap a phrase such as `**Example University**` in double asterisks for dark blue emphasis. Add research interests in `interests`. Set `updated` to a month such as `"2026-12"` or to `""` to hide it. Site preferences live in `profile.settings` when configured.
 - For a portrait, set `profile.avatar` to a path such as `"assets/photo.jpg"`. A vertical image with a 5∶6 aspect ratio works well. Keep `assets/avatar.svg` for the browser tab icon.
 - For both history lists, set `institution`, `start` and `end`. Use `position` in `experience` and `degree` in `education`. Use `end: ""` for an ongoing entry. List entries newest first and use `[]` to hide an entire list. Update the current position in `profile` separately.
+- Education entries also accept optional bilingual `location` and `minor` fields. Dates and locations appear on the right on desktop and below the degree and minor on phones.
+- To change the fonts, edit `--font-heading` for names, headings and schools, and `--font-body` for body text at the top of [style.css](../style.css). Browsers use the first available font for each character.
 - In `socialLinks`, replace the example Google Scholar, ORCID, GitHub, LinkedIn and arXiv links with full profile URLs. Use `""` to hide an icon. Reorder the lines to change the icon order.
 - In `teaching`, add each course to the institution's `courses` array. For a `syllabus` or paper attachment, use a full HTTPS URL or a relative path such as `"assets/paper.pdf"`. Omit optional links when unavailable. In `studentGroups`, edit each group's `title` and `students` list.
 
