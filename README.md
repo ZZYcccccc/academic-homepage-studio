@@ -30,17 +30,20 @@ On any platform you can also run `node tools/launch.mjs` from the project folder
 
 1. Choose **保留现有资料** to replace the examples one at a time or **从空白开始** for a blank draft.
 2. Enter your name and affiliation. Preview the page in both languages and at phone or desktop width. When one translation is missing, the site shows the available text.
-3. Click **保存到本机** to save locally. Check **访客视图** to see the saved version. The editor keeps backups of changed data files in `.homepage-backups/`.
+3. In **资源** (Resources), open **添加资源** (Add resource) to upload a file or [write plain text](docs/guide.en.md#write-a-plain-text-resource). Use **管理分类** to [add, rename, reorder or delete categories](docs/guide.en.md#manage-resource-categories).
+4. Click **保存到本机** to save locally. Open **更多操作 → 访客视图** to check the saved version. The editor keeps backups of changed data files in `.homepage-backups/`.
 
 ![Local editor showing the profile form and a live preview](docs/images/editor.png)
 
 ## What visitors can do
 
+The site opens in **Modern** by default. In the top bar, choose the left layout icon for **Classic** or the right one for **Modern**. The active icon is blue. The browser remembers the layout, language and light or dark mode separately.
+
 - **Home** shows your affiliation, professional experience, education and academic profiles. Education entries can include a location and a minor. Dates and locations move below the degree on phones.
 - **News** lets you pin important posts above other blog articles and research updates. Each article has a shareable link.
 - **Research** groups published and working papers by year. Filter by author, keyword, year or status, then export the matching citations as BibTeX.
 - **Teaching and Students** organize courses, syllabi and student groups.
-- **Resources** lets you upload files, [write plain text](docs/guide.en.md#write-a-plain-text-resource) and pin useful items. Visitors can search the text, filter by category or format, read online and download a TXT copy.
+- **Resources** lets visitors search titles and plain text, filter by category or format, preview files and download attachments. Readers can adjust text size or download a TXT copy. Pinned resources appear first on this page only.
 
 Try searching for `treatment` and selecting `2025` in the sample research page.
 
@@ -49,7 +52,7 @@ Try searching for `treatment` and selecting `2025` in the sample research page.
 ## Publish your site
 
 - **Direct to GitHub.** Use the editor from `main`. Connect a dedicated public repository in **GitHub 发布设置** (GitHub settings). Click **发布到 GitHub** (Publish to GitHub) to update the site from the editor. [Set up publishing](docs/guide.en.md#publish-from-the-editor).
-- **Manual upload.** Click **导出网站** to download `homepage-site.zip`. Extract it into an empty folder and upload its contents, including `index.html`, `.nojekyll` and the license files. [Set up GitHub Pages](docs/guide.en.md#first-deployment-to-github-pages).
+- **Manual upload.** Click **更多操作 → 导出网站** to download `homepage-site.zip`. Extract it into an empty folder and upload its contents, including `index.html`, `.nojekyll` and the license files. [Set up GitHub Pages](docs/guide.en.md#first-deployment-to-github-pages).
 
 **Keep your working copy private.** Both methods include public entries and the files they reference. They exclude the editor, credentials, backups, hidden entries and unused attachments. Saving locally or exporting a ZIP leaves your live site unchanged.
 

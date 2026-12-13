@@ -22,7 +22,10 @@
   let draft = structuredClone(saved);
   let dirty = false;
   let operation = "";
+  let localChanges = pendingPublication(revision);
+  let openResources = [];
   let previewLanguage = "zh";
+  let previewStyle = "modern";
   let device = "desktop";
   let previewHTML = "";
   let previewTimer;
@@ -66,6 +69,8 @@
     phone: "M6 2h12v20H6zM11 19h2", close: "M5 5l14 14M5 19 19 5",
     expand: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
     menu: "M3 5h18M3 12h18M3 19h18", eye: "M2 12q10-15 20 0-10 15-20 0M9 12a3 3 0 1 1 6 0 3 3 0 1 1-6 0",
+    more: "M5 11a1 1 0 1 1 0 2 1 1 0 0 1 0-2m7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2m7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2",
+    undo: "M9 4 3 10l6 6M3 10h11a6 6 0 0 1 6 6v3",
     plus: "M4 12h16M12 4v16", up: "M12 20V4m-6 6 6-6 6 6", down: "M12 4v16m-6-6 6 6 6-6",
     upload: "M12 16V3m-6 6 6-6 6 6M3 16v5h18v-5",
     download: "M12 3v13m-6-6 6 6 6-6M3 16v5h18v-5"
@@ -120,7 +125,6 @@
   const stack = (...items) => `<div class="stack">${items.join("")}</div>`;
   const group = (heading, content) => `<section class="group"><h2>${heading}</h2>${content}</section>`;
   const help = text => `<p class="help">${text}</p>`;
-  const choices = obj => Object.entries(obj).map(([key, label]) => [key, title(label) || key]);
   const add = (key, label) => button(icon("plus") + "添加" + label, `data-add="${key}"`, "outline");
 
   function field(path, label, options = {}) {
@@ -158,15 +162,78 @@
 
   function fileField(path, label) {
     const key = get(path) || "";
-    const isResource = path.endsWith(".file");
-    const item = get(path.slice(0, path.lastIndexOf(".")));
-    const name = uploads.get(key)?.file.name || (isResource && item.filename) || key.split("/").pop();
+    const name = uploads.get(key)?.file.name || key.split("/").pop();
     return stack(
       `<div class="row">${upload(path, `${key ? "更换" : "选择"}${label}`, path.endsWith(".pdf") ? ".pdf" : "")}
         <span class="file-name">${escape(name || "尚未选择文件")}</span>
-        ${key && !isResource ? button("移除", `data-clear="${path}"`) : ""}</div>`,
-      isResource || uploads.has(key) ? "" : field(path, `${label}链接`, { placeholder: "也可以填写完整网址或站内文件路径" })
+        ${key ? button("移除", `data-clear="${path}"`) : ""}</div>`,
+      uploads.has(key) ? "" : field(path, `${label}链接`, { placeholder: "也可以填写完整网址或站内文件路径" })
     );
+  }
+
+  function fileSize(bytes) {
+    if (!Number.isFinite(bytes)) return "";
+    const unit = bytes < 1024 ? 0 : Math.min(3, Math.floor(Math.log(bytes) / Math.log(1024)));
+    const size = (bytes / 1024 ** unit).toLocaleString("zh-CN", { maximumFractionDigits: 1 });
+    return `${size} ${["B", "KB", "MB", "GB"][unit]}`;
+  }
+
+  function resourceFormat(item) {
+    if (item.kind === "text") return "纯文本";
+    const name = item.filename || item.file?.split(/[?#]/)[0];
+    return name?.match(/\.([a-z0-9]{1,8})$/i)?.[1].toUpperCase() || "";
+  }
+
+  function resourceFileField(path, item) {
+    const name = uploads.get(item.file)?.file.name || item.filename || item.file?.split("/").pop();
+    const action = item.file ? "更换文件" : "选择文件";
+    const caption = name
+      ? `<strong>${escape(name)}</strong><span>${item.bytes ? fileSize(item.bytes) + " · " : ""}${action}</span>`
+      : "<strong>将文件拖到这里，或点按选择</strong><span>单个文件最大 50 MB</span>";
+    return `<label class="upload file-drop">${icon(item.file ? "file" : "upload")}
+      <span>${caption}</span><input name="${path}.file" type="file" aria-label="${action}"></label>`;
+  }
+
+  // Never render active content from an upload. The download URL remains an
+  // octet stream. Only a typed image, a PDF or a text excerpt is shown here.
+  async function previewUpload(entry) {
+    const pane = entry.querySelector(".file-preview");
+    const upload = uploads.get(get(entry.dataset.entry)?.file);
+    if (!pane || !upload) return;
+    const { file } = upload;
+    const inform = message => {
+      pane.textContent = message;
+      pane.hidden = false;
+    };
+    const ext = file.name.split(".").pop().toLowerCase();
+    const label = file.name + " 预览";
+    try {
+      let media;
+      if (/^(png|jpe?g|gif|webp)$/.test(ext)) {
+        media = new Image();
+        media.alt = label;
+        media.onerror = () => inform("无法预览这张图片，请检查文件。");
+        const type = "image/" + (ext === "jpg" ? "jpeg" : ext);
+        upload.previewURL ??= URL.createObjectURL(file.slice(0, file.size, type));
+        media.src = upload.previewURL;
+      } else if (ext === "pdf") {
+        if (await file.slice(0, 5).text() !== "%PDF-") return inform("无法识别 PDF 格式，请核对文件。");
+        if (navigator.pdfViewerEnabled === false) return inform("浏览器不支持内嵌 PDF 预览，仍可保存文件。");
+        if (!entry.isConnected || !entry.open) return;
+        media = document.createElement("iframe");
+        media.title = label;
+        upload.previewURL ??= URL.createObjectURL(file.slice(0, file.size, "application/pdf"));
+        media.src = upload.previewURL + "#toolbar=0&navpanes=0&view=FitH";
+      } else if (/^(txt|md|csv|tsv)$/.test(ext)) {
+        media = document.createElement("pre");
+        media.textContent = await file.slice(0, 8192).text() + (file.size > 8192 ? "…" : "");
+      } else return;
+      if (!entry.isConnected || !entry.open) return;
+      pane.replaceChildren(media);
+      pane.hidden = false;
+    } catch {
+      inform("无法预览这个文件。");
+    }
   }
 
   function profilePanel() {
@@ -177,7 +244,7 @@
         <img src="${escape(src)}" alt="当前头像">
         <div><div class="actions">${upload("profile.avatar", "选择头像", ".png,.jpg,.jpeg,.webp,.gif")}
           ${button("使用默认头像", 'data-clear="profile.avatar"')}</div>
-          <p class="minor">建议使用 5∶6 的竖版图片</p></div>
+          <p class="minor">建议使用 5∶6 的竖版图片。简洁风格会将头像裁成圆形，请让面部靠近画面中央。</p></div>
       </div>` +
       group("身份信息", stack(
         bilingual("profile.name", "姓名"),
@@ -236,6 +303,23 @@
     </div>`;
   }
 
+  function categoryField(path, category) {
+    const name = escape(path + ".category");
+    const selected = Object.hasOwn(draft.resourceCategories, category) ? category : "other";
+    const options = Object.entries(draft.resourceCategories).map(([key, label]) =>
+      `<option value="${escape(key)}" ${key === selected ? "selected" : ""}>${escape(categoryName(label, "zh") || "待填写")}</option>`);
+    return `<div class="field category-field">
+      <div class="bar">
+        <label for="${name}">资源分类</label>
+        <span class="category-actions">
+          ${button(icon("plus") + "添加分类", 'data-add-category aria-haspopup="dialog"')}
+          ${button("删除分类", 'data-delete-category aria-haspopup="dialog"', "danger")}
+        </span>
+      </div>
+      <select id="${name}" name="${name}">${options.join("")}</select>
+    </div>`;
+  }
+
   function contents(path, type, item) {
     const one = (key, label, opts) => field(`${path}.${key}`, label, opts);
     const both = (key, label, opts) => bilingual(`${path}.${key}`, label, opts);
@@ -281,14 +365,25 @@
       case "resources":
         if (item.kind === "text") {
           return button(icon("edit") + "编辑纯文本", `data-write-edit="${escape(path)}"`, "outline") +
-            check(path + ".pinned", "置顶这份资源") +
-            one("category", "资源分类", { values: choices(draft.resourceCategories) });
+            categoryField(path, item.category) + check(path + ".pinned", "置顶这份资源");
         }
-        return fileField(`${path}.file`, "文件") + check(path + ".pinned", "置顶这份资源") +
-          grid(one("category", "资源分类", { values: choices(draft.resourceCategories) }),
-            one("keywords", "关键词", { placeholder: "如 Python、统计学" })) +
-          both("title", "资源名称", { placeholder: "留空时使用文件名" }) +
-          both("description", "说明", { rows: 3 });
+        return `<div class="resource-edit">
+          <div class="file-preview" hidden></div>
+          ${stack(
+            resourceFileField(path, item),
+            one("title.zh", "资源名称", { placeholder: item.title?.en || "默认使用文件名" }),
+            categoryField(path, item.category),
+            `<details class="resource-more">
+              <summary>更多选项</summary>
+              ${stack(
+                one("title.en", "英文名称", { placeholder: "选填" }),
+                both("description", "说明", { rows: 3 }),
+                one("keywords", "关键词", { placeholder: "例如 Python、统计学" }),
+                check(path + ".pinned", "置顶这份资源")
+              )}
+            </details>`
+          )}
+        </div>`;
       case "resourceCategories": return bilingual(path, "分类名称");
     }
   }
@@ -315,8 +410,11 @@
       case "courses": return [title(item.title), [item.code, title(item.term)].filter(Boolean).join(" · ")];
       case "studentGroups": return [title(item.title), `${item.students.length} 名学生`];
       case "students": return [title(item.name), item.year];
-      case "resources": return [title(item.title) || item.filename,
-        [item.kind === "text" && "纯文本", title(draft.resourceCategories[item.category] || draft.resourceCategories.other)].filter(Boolean).join(" · ")];
+      case "resources": {
+        const name = title(item.title) || item.filename || (item.file ? "" : "上传文件");
+        const category = title(draft.resourceCategories[item.category] || draft.resourceCategories.other);
+        return [name, [category !== name && category, resourceFormat(item), fileSize(item.bytes)].filter(Boolean).join(" · ")];
+      }
       case "resourceCategories": return [title(item), item.zh && item.en ? item.en : ""];
     }
   }
@@ -325,18 +423,20 @@
     const [name, detail] = entryName(type, record);
     const pin = (type === "newsItems" || type === "resources") && record.pinned === true
       ? '<span class="entry-pin">已置顶</span>' : "";
-    return `<span>${pin}${escape(name || "待填写")}${detail ? `<small>${escape(detail)}</small>` : ""}</span>`;
+    const glyph = type === "resources" ? `<span class="resource-icon" data-format="${resourceFormat(record)}">${icon(record.kind === "text" ? "edit" : "file")}</span>` : "";
+    return glyph + `<span>${pin}${escape(name || "待填写")}${detail ? `<small>${escape(detail)}</small>` : ""}</span>`;
   }
 
   function entries(path) {
     const type = path.split(".").at(-1);
     const records = Object.entries(get(path));
     if (!records.length) return type === "resources"
-      ? '<p class="empty">还没有资源。可以直接写一篇纯文本，也可以上传文件。</p>'
+      ? '<p class="empty">还没有资源，点击「添加资源」开始。</p>'
       : '<p class="empty">还没有内容，点击上方的添加按钮开始。</p>';
     return records.map(([key, record], i) => {
       const id = `${path}.${key}`;
       const reserved = type === "resourceCategories" && key === "other";
+      const pendingFile = type === "resources" && record.kind !== "text" && !record.file;
       const move = (amount, label, iconName, disabled) => button(icon(iconName),
         `data-move="${escape(id)}" data-by="${amount}" title="${label}" aria-label="${label}" ${disabled ? "disabled" : ""}`, "icon");
       return `<details class="entry" data-entry="${escape(id)}">
@@ -346,7 +446,8 @@
           <div class="bar">
             <div class="actions tight">${move(-1, "上移", "up", i === 0)}${move(1, "下移", "down", i === records.length - 1)}</div>
             ${reserved ? '<span class="minor">默认分类</span>' :
-              button("删除", `data-remove="${escape(id)}"`, "danger")}
+              button(pendingFile ? "取消上传" : type === "resources" ? "删除资源" : type === "resourceCategories" ? "删除分类" : "删除",
+                `data-remove="${escape(id)}"`, "danger")}
           </div>
         </div>
       </details>`;
@@ -367,11 +468,16 @@
       default: body = entries(current);
     }
     const disabled = draft.profile.settings.hidden.includes(route);
-    const actions = current === "resources" ? `<div class="actions">
-      ${button(icon("edit") + "写纯文本", "data-write-new", "primary")}
-      ${button(icon("upload") + "上传文件", 'data-add="resources"', "outline")}</div>` : noun ? add(current, noun) : "";
-    $("#panel").innerHTML = `<div class="head"><h1>${name}</h1>${actions}</div>
-      <p class="intro">${intro}${disabled ? " 此栏目已隐藏，可在网站设置中开启。" : ""}</p>${body}`;
+    const actions = current === "resources" ? `<div class="actions">${button("管理分类", "data-categories")}${resourceMenu()}</div>`
+      : current === "resourceCategories" ? `<div class="actions">${add(current, noun)}
+        ${button("删除分类", 'data-delete-category aria-haspopup="dialog"', "outline danger")}</div>`
+      : noun ? add(current, noun) : "";
+    const library = current === "resources" || current === "resourceCategories";
+    $("#work").classList.toggle("library", library);
+    const back = current === "resourceCategories" ? button("返回资源", "data-back-resources", "back-resources") : "";
+    $("#panel").innerHTML = `${back}<div class="head"><h1>${name}</h1>${actions}</div>
+      <p class="intro">${intro}${disabled ? " 此栏目已隐藏，可在网站设置中开启。" : ""}</p>
+      ${library ? `<div class="library-list">${body}</div>` : body}`;
     for (const el of document.querySelectorAll("[data-entry]")) el.open = open.includes(el.dataset.entry);
     navigation();
   }
@@ -396,16 +502,11 @@
       const items = get(list);
       const isArray = Array.isArray(items);
       if (action === "remove") {
-        const message = list === "resourceCategories" ? "移除此分类？相关资源会归入「其他」。"
-          : list === "resources" ? "从资料中移除这份文件？保存后，未被引用的旧文件将转入本机备份。"
+        const message = list === "resources" ? "删除这份资源？保存后，未被引用的旧文件将转入本机备份。"
           : "从草稿中删除这条记录及其下属内容？";
-        if (!confirm(message)) return;
-        if (isArray) items.splice(Number(key), 1);
-        else {
-          if (key === "other") return;
-          for (const item of draft.resources) if (item.category === key) item.category = "other";
-          delete items[key];
-        }
+        const pendingFile = list === "resources" && !items[key].file && items[key].kind !== "text";
+        if (!pendingFile && !confirm(message)) return;
+        items.splice(Number(key), 1);
         focus = list;
       } else {
         const rows = isArray ? items : Object.entries(items);
@@ -421,15 +522,18 @@
     renderPanel(ancestors);
     const selected = $(`[data-entry="${CSS.escape(focus)}"]`);
     selected?.scrollIntoView({ block: "nearest" });
-    if (action === "add") selected?.querySelector("input:not([type=file]),textarea,select")?.focus();
+    if (action === "add") selected?.querySelector(path === "resources" ? 'input[type=file]' : "input:not([type=file]),textarea,select")?.focus();
     changed();
   }
 
   function showPanel(key) {
     if (!Object.hasOwn(panels, key)) return;
+    if (current === "resources" && key === "resourceCategories") openResources = openEntries();
+    const backToResources = current === "resourceCategories" && key === "resources";
     current = key;
     history.replaceState(null, "", "#" + key);
-    renderPanel();
+    renderPanel(backToResources ? openResources : []);
+    if (key !== "resourceCategories") openResources = [];
     menu(false);
     window.scrollTo(0, 0);
     showPreview();
@@ -450,8 +554,13 @@
     $("#publish").disabled = $("#publish-settings").disabled = !!operation;
     $("#fields").inert = !!operation || document.body.classList.contains("expanded");
     const status = $("#status");
-    status.textContent = operation || (dirty ? "有未保存的修改" : message || "已与本机同步");
-    status.className = dirty ? "dirty" : message ? "saved" : "";
+    status.textContent = operation || (dirty ? "未保存" : message || "已存本机");
+    if (localChanges && !dirty && !operation && !message) {
+      const pending = document.createElement("span");
+      pending.textContent = "待发布";
+      status.append(pending);
+    }
+    status.className = operation ? "" : dirty ? "dirty" : (message || localChanges) ? "saved" : "";
     if (message) statusTimer = setTimeout(() => updateStatus(), 2400);
     $("#save").lastChild.textContent = operation === "正在保存…" ? "保存中…" : "保存到本机";
   }
@@ -476,7 +585,7 @@
       const active = attachmentKeys(draft);
       for (const [key, upload] of uploads) {
         if (active.has(key)) continue;
-        URL.revokeObjectURL(upload.url);
+        releaseUpload(upload);
         uploads.delete(key);
       }
     }
@@ -512,7 +621,7 @@
     const entry = opened && get(opened);
     if (current === "newsItems" && entry?.id) route = "news/" + encodeURIComponent(entry.id);
     if (current === "resources" && entry?.kind === "text") route = "resources/" + encodeURIComponent(entry.id);
-    const config = { route, language: previewLanguage, theme: settings.theme };
+    const config = { route, language: previewLanguage, theme: settings.theme, style: previewStyle };
     const data = JSON.stringify(draft, (_, value) => uploads.get(value)?.url || value).replaceAll("<", "\\u003c");
     const source = `<script>
       window.__homepagePreview = ${JSON.stringify(config).replaceAll("<", "\\u003c")};
@@ -523,7 +632,7 @@
     for (const key of ["desktop", "mobile"]) $("#" + key).setAttribute("aria-pressed", String(device === key));
     $("#hint").textContent = settings.hidden.includes(panels[current][4])
       ? "此栏目已隐藏，预览显示首页。"
-      : "预览会随输入更新，保存后访客视图才会变化。";
+      : "预览随输入更新。保存只写入本机，发布后才会更新网站。";
   }
 
   frame.addEventListener("load", () => {
@@ -539,6 +648,7 @@
         previewLanguage = page.documentElement.lang === "en" ? "en" : "zh";
         for (const key of ["zh", "en"]) $("#" + key).setAttribute("aria-pressed", String(key === previewLanguage));
       }
+      if (event.target.closest("#style-toggle")) previewStyle = page.documentElement.dataset.style;
     });
     if (["experience", "education", "socialLinks"].includes(current)) {
       const selector = current === "socialLinks" ? ".social-links" : ".profile-history";
@@ -546,17 +656,26 @@
     }
   });
 
+  let previewTrigger;
   function expand(active) {
+    if (active === document.body.classList.contains("expanded")) return;
+    if (active) previewTrigger = document.activeElement;
     document.body.classList.toggle("expanded", active);
     $("#fields").inert = active || !!operation;
     $("#sidebar").inert = active;
     $(".top").inert = active;
     sizePreview();
     if (active) $("#close").focus();
+    else previewTrigger?.focus();
+  }
+
+  function releaseUpload(upload) {
+    URL.revokeObjectURL(upload.url);
+    if (upload.previewURL) URL.revokeObjectURL(upload.previewURL);
   }
 
   function closeFiles() {
-    for (const { url } of uploads.values()) URL.revokeObjectURL(url);
+    for (const upload of uploads.values()) releaseUpload(upload);
     uploads.clear();
   }
 
@@ -566,9 +685,8 @@
       ...data.teaching.flatMap(school => school.courses.map(course => course.syllabus))]);
   }
 
-  function selectFile(input) {
+  function selectFile(input, file = input.files[0]) {
     const path = input.name;
-    const file = input.files[0];
     if (!file) return;
     if (file.size > 50 * 1024 * 1024) {
       input.value = "";
@@ -577,17 +695,41 @@
     const avatar = path === "profile.avatar";
     if (avatar && !/\.(png|jpe?g|gif|webp)$/i.test(file.name)) return error("头像请使用 PNG、JPG、WebP 或 GIF 图片。");
     if (path.endsWith(".pdf") && !/\.pdf$/i.test(file.name)) return error("论文附件请使用 PDF 文件。");
+    const previous = uploads.get(get(path));
     const key = "upload:" + crypto.randomUUID();
     const url = URL.createObjectURL(avatar ? file : new Blob([file], { type: "application/octet-stream" }));
     uploads.set(key, { file, url });
     set(path, key);
     if (path.endsWith(".file")) {
       const record = get(path.slice(0, -5));
+      if (!title(record.title).trim() || (previous?.autoTitle && previous.autoTitle === record.title?.zh)) {
+        const name = file.name.replace(/\.[^.]+$/, "").trim() || file.name;
+        record.title = { ...record.title, zh: name };
+        uploads.get(key).autoTitle = name;
+      }
       record.filename = file.name;
       record.bytes = file.size;
     }
     renderPanel(openEntries());
     changed();
+  }
+
+  // Handle a drop on the same control as a normal file selection. A stray
+  // drop on the surrounding form must not navigate away from unsaved changes.
+  for (const type of ["dragover", "dragleave", "drop"]) {
+    $("#fields").addEventListener(type, event => {
+      const zone = event.target.closest(".file-drop");
+      if (type === "dragleave") return zone?.classList.remove("dragging");
+      if (current !== "resources" || !event.dataTransfer?.types.includes("Files")) return;
+      event.preventDefault();
+      if (!zone || operation) return;
+      event.dataTransfer.dropEffect = "copy";
+      zone.classList.toggle("dragging", type === "dragover");
+      if (type !== "drop") return;
+      const { files } = event.dataTransfer;
+      if (files.length !== 1) return error("请一次选择一个文件。");
+      selectFile(zone.querySelector("input"), files[0]);
+    });
   }
 
   $("#fields").addEventListener("submit", event => event.preventDefault());
@@ -638,6 +780,7 @@
   $("#fields").addEventListener("toggle", event => {
     if (!event.target.dataset.entry || (current !== "newsItems" && current !== "resources")) return;
     if (event.target.open) {
+      if (current === "resources") previewUpload(event.target);
       for (const other of document.querySelectorAll(".entry[open]")) {
         if (other !== event.target && (current === "newsItems" ||
           get(event.target.dataset.entry)?.kind === "text" || get(other.dataset.entry)?.kind === "text")) other.open = false;
@@ -664,8 +807,31 @@
     const target = event.target.closest("button");
     if (!target || operation) return;
     const { add, remove, move, by, clear } = target.dataset;
+    if (target.hasAttribute("data-delete-category") || remove?.startsWith("resourceCategories.")) {
+      const select = target.closest(".category-field")?.querySelector("select");
+      const selected = select?.value || remove?.slice("resourceCategories.".length);
+      return openCategoryRemoval(draft.resourceCategories, selected, { draft }, key => {
+        removeResourceCategory(draft, key);
+        renderPanel(openEntries());
+        changed();
+      });
+    }
+    if (target.hasAttribute("data-add-category")) {
+      const select = target.closest(".category-field").querySelector("select");
+      return openCategoryDialog(draft.resourceCategories, (key, label) => {
+        draft.resourceCategories = { [key]: label, ...draft.resourceCategories };
+        for (const menu of document.querySelectorAll(".category-field select")) {
+          menu.add(new Option(title(label), key), 0);
+        }
+        select.value = key;
+        select.dispatchEvent(new Event("input", { bubbles: true }));
+        select.focus();
+      });
+    }
     if (target.hasAttribute("data-write-new")) return writeResource();
     if (target.hasAttribute("data-write-edit")) return writeResource(get(target.dataset.writeEdit));
+    if (target.hasAttribute("data-categories")) return showPanel("resourceCategories");
+    if (target.hasAttribute("data-back-resources")) return showPanel("resources");
     if (add) return moveOrEdit("add", add);
     if (remove) return moveOrEdit("remove", remove);
     if (move) return moveOrEdit("move", move, Number(by));
@@ -684,6 +850,9 @@
   });
   $("#menu").onclick = () => menu(!$("#sidebar").classList.contains("open"));
   $("#shade").onclick = () => menu(false);
+  $("#site-actions").addEventListener("click", event => {
+    if (event.target.closest("button,a")) $("#site-actions").hidePopover();
+  });
   $("#expand").onclick = $("#showPreview").onclick = () => expand(true);
   $("#close").onclick = () => expand(false);
   for (const lang of ["en", "zh"]) $("#" + lang).onclick = () => { previewLanguage = lang; showPreview(); };
@@ -694,7 +863,7 @@
   };
   new ResizeObserver(sizePreview).observe(stage);
   window.addEventListener("keydown", event => {
-    if ($("#github").open || $("#writer")?.open) return;
+    if ($("dialog[open]")) return;
     if (event.key === "Escape") {
       menu(false);
       expand(false);
@@ -713,6 +882,7 @@
     if (!dirty || !confirm("撤销所有未保存的修改，回到上次保存的内容？")) return;
     closeFiles();
     draft = structuredClone(saved);
+    openResources = [];
     error("");
     updateStatus("已撤销修改");
     showPanel(current);
@@ -806,25 +976,52 @@
   };
 
   function writeResource(item) {
+    const categories = { ...draft.resourceCategories };
     openTextWriter({
       item,
-      categories: draft.resourceCategories,
+      categories,
+      removal: {
+        saved, draft,
+        async onRemove(key) {
+          if (Object.hasOwn(saved.resourceCategories, key)) {
+            const result = await postSave(categoryRemovalForm(saved, key, revision));
+            if (!result.ok) throw Error(messages[result.error] || messages.write_failed);
+            removeResourceCategory(saved, key);
+          }
+          removeResourceCategory(draft, key);
+          renderPanel(openEntries());
+          changed();
+        }
+      },
       project: setupKey,
       onDraft: existing => notice(existing
         ? "草稿已暂存在此浏览器。展开该资源，点「编辑纯文本」继续写。"
-        : "草稿已暂存在此浏览器。点「写纯文本」继续写。"),
-      onSave: async (entry, lang) => {
-        // Only commit this text. Leave unrelated unsaved forms and uploads in the editor.
+        : "草稿已暂存在此浏览器。点「添加资源 → 写纯文本」继续写。"),
+      onSave: async (entry, lang, newCategory) => {
+        // Commit only this text and its new category, leaving other edits in the draft.
         const merge = rows => rows.some(row => row.id === entry.id)
           ? rows.map(row => row.id === entry.id ? entry : row) : [entry, ...rows];
         const data = { ...saved, resources: merge(saved.resources) };
+        const changed = ["resources"];
+        const key = entry.category;
+        if (!Object.hasOwn(saved.resourceCategories, key)) {
+          const label = newCategory || categories[key];
+          if (!label?.zh?.trim() && !label?.en?.trim()) throw Error("请先填写分类名称，或选择其他分类。");
+          data.resourceCategories = { [key]: label, ...saved.resourceCategories };
+          changed.push("resourceCategories");
+        }
         const payload = new FormData();
         payload.set("revision", revision);
-        payload.set("changed", '["resources"]');
+        payload.set("changed", JSON.stringify(changed));
         payload.set("data", JSON.stringify(data));
         const result = await postSave(payload);
         if (!result.ok) throw Error(messages[result.error] || messages.write_failed);
         saved.resources = result.data.resources;
+        saved.resourceCategories = result.data.resourceCategories;
+        if (!Object.hasOwn(draft.resourceCategories, key)) {
+          categories[key] = structuredClone(saved.resourceCategories[key]);
+          draft.resourceCategories = { [key]: categories[key], ...draft.resourceCategories };
+        }
         draft.resources = merge(draft.resources);
         previewLanguage = lang;
         const index = draft.resources.findIndex(row => row.id === entry.id);
@@ -859,7 +1056,7 @@
     closeFiles();
     renderPanel(openEntries());
     showPreview();
-    updateStatus("已保存到本机");
+    updateStatus();
     return true;
   }
 
@@ -879,6 +1076,7 @@
     operation = "";
     if (result.ok) {
       revision = result.revision;
+      localChanges = pendingPublication(revision, true);
       acknowledge();
     }
     updateStatus();
@@ -1070,6 +1268,7 @@
       $("#github-done").textContent = "取消";
       return;
     }
+    localChanges = pendingPublication(revision, false);
     const change = result.changed ? "本次更新了 " + result.changed + " 个文件。" : "本机公开内容与 GitHub 一致。";
     const next = !result.hasPages ? "请在 Pages 设置中选择从 " + result.branch + " 分支的根目录部署。"
       : result.changed ? "GitHub Pages 完成部署后，正式主页就会更新。" : "无需重复提交。";

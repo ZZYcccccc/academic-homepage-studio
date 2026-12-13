@@ -9,7 +9,7 @@ import { Script } from "node:vm";
 import { exportSite } from "./export.mjs";
 import { createPublisher } from "./publish.mjs";
 import { atomicWrite, attachment, checkedExport, exampleDraft, existing, fail, maxFile, revision,
-  saveProject, writeAttachment } from "./store.mjs";
+  saveProject, stringifyContent, writeAttachment } from "./store.mjs";
 
 export const project = createHash("sha256").update(realpathSync(resolve(import.meta.dirname, ".."))).digest("hex");
 const token = randomUUID();
@@ -63,6 +63,7 @@ function serve(req, res) {
   if (req.method === "HEAD") return res.end();
   if (!preview && name === "index.html") {
     const tags = `<meta name="editor-token" content="${token}">
+      <meta name="editor-revision" content="${revision()}">
       <link rel="stylesheet" href="tools/editor.css">
       <script defer src="tools/editor.js"></script>`;
     return res.end(readFileSync(path, "utf8").replace("</head>", tags + "</head>"));
@@ -70,17 +71,28 @@ function serve(req, res) {
   createReadStream(path).on("error", () => res.destroy()).pipe(res);
 }
 
+// Insert both declarations in one write. Anchor the matches so a pasted code
+// sample in a category name or resource cannot be mistaken for a declaration.
+export function prependEntry(source, name, record, categoryLabel) {
+  function insert(marker, entry) {
+    const match = source.match(marker);
+    if (!match) fail(500, "write_failed");
+    const offset = match.index + match[0].length;
+    source = source.slice(0, offset) + "\n  " + entry.replaceAll("\n", "\n  ") + "," + source.slice(offset);
+  }
+  if (categoryLabel) {
+    insert(/^const[ \t]+resourceCategories\s*=\s*\{/m, JSON.stringify(record.category) + ": " + stringifyContent(categoryLabel));
+  }
+  insert(name === "news" ? /^const[ \t]+newsItems\s*=\s*\[/m : /^const[ \t]+resources\s*=\s*\[/m, stringifyContent(record));
+  return source;
+}
+
 // Keep read/modify/rename synchronous to serialize simultaneous saves. Preserve
 // existing comments and examples, and parse the new script without running it.
-function prepend(name, record) {
+function prepend(name, record, categoryLabel) {
   const path = `content/${name}.js`;
   const source = readFileSync(existing(path), "utf8");
-  const marker = name === "news" ? "const newsItems = [" : "const resources = [";
-  const start = source.indexOf(marker);
-  if (start < 0) fail(500, "write_failed");
-  const offset = start + marker.length;
-  const entry = JSON.stringify(record, null, 2).replaceAll("\n", "\n  ");
-  const next = source.slice(0, offset) + "\n  " + entry + "," + source.slice(offset);
+  const next = prependEntry(source, name, record, categoryLabel);
   new Script(next, { filename: path });
   atomicWrite(path, next);
 }
@@ -112,7 +124,9 @@ async function handleForm(req, kind, res) {
     }
     prepend(kind, { id, type, date, pinned, title, body, url });
   } else {
-    const category = text("category") || "other";
+    const categoryLabel = text("category") === "+" ? pair("category") : null;
+    if (categoryLabel && !categoryLabel.zh && !categoryLabel.en) fail(400, "invalid_form");
+    const category = categoryLabel ? "category-" + randomUUID() : text("category") || "other";
     if (!/^[a-z][a-z0-9_-]{0,63}$/.test(category)) fail(400, "invalid_form");
     const upload = await attachment(form.get("file"), "file");
     const { filename, bytes, path: file } = upload;
@@ -120,7 +134,7 @@ async function handleForm(req, kind, res) {
     const path = writeAttachment(upload);
     try {
       prepend(kind, { id, category, pinned, keywords: text("keywords"), title, description: pair("description"),
-        file, filename, bytes: bytes.length });
+        file, filename, bytes: bytes.length }, categoryLabel);
     } catch (error) {
       unlinkSync(path);
       throw error;

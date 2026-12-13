@@ -1,5 +1,5 @@
 // Only loaded by the local editor. A draft is never part of the site until explicitly saved.
-function openTextWriter({ item, categories, project, onSave, onDraft }) {
+function openTextWriter({ item, categories, removal, project, onSave, onDraft }) {
   if (document.querySelector("#writer")) return;
   const dialog = document.createElement("dialog");
   dialog.id = "writer";
@@ -12,7 +12,7 @@ function openTextWriter({ item, categories, project, onSave, onDraft }) {
     <header class="write-bar">
       <div class="write-row">
         <button id="write-back" aria-label="返回资源">${glyph("m15 5-7 7 7 7")}<span class="write-caption">资源</span></button>
-        <span class="write-kind">纯文本资料</span>
+        <span class="write-kind">纯文本</span>
       </div>
       <div class="write-language" role="group" aria-label="写作语言">
         <button data-write-lang="zh">中文</button><button data-write-lang="en" lang="en">English</button>
@@ -33,11 +33,20 @@ function openTextWriter({ item, categories, project, onSave, onDraft }) {
       </div>
       <aside id="write-panel" class="write-panel" aria-label="资料设置" hidden>
         <div class="write-row"><h2>资料设置</h2><button id="write-dismiss" aria-label="收起设置">${glyph("M5 5l14 14M5 19 19 5")}</button></div>
-        <label>资源分类<select id="write-category"></select></label>
-        <label>关键词<input id="write-keys" type="text" autocomplete="off"></label>
+        <div class="write-category">
+          <div class="write-row">
+            <label for="write-category">资源分类</label>
+            <span class="category-actions">
+              <button id="write-add-category" aria-haspopup="dialog">+ 添加分类</button>
+              <button data-delete-category aria-haspopup="dialog">删除分类</button>
+            </span>
+          </div>
+          <select id="write-category"></select>
+        </div>
+        <label>关键词<input id="write-keys" type="text" autocomplete="off" placeholder="例如 Python、统计学"></label>
         <label><span id="write-desc-label">摘要</span><textarea id="write-desc" rows="4" placeholder="留空时使用正文开头"></textarea></label>
         <label class="write-pin"><input id="write-pinned" type="checkbox">置顶这份资源</label>
-        <p>只写一种语言也可以。发布后访客可以在线阅读，或下载当前语言的 TXT 正文。</p>
+        <p>可只写一种语言。发布后，访客可以在线阅读或下载 TXT 文件。</p>
         <button id="write-reset">舍弃未保存的修改</button>
       </aside>
     </div>
@@ -46,8 +55,8 @@ function openTextWriter({ item, categories, project, onSave, onDraft }) {
       <span id="write-count"></span>
       <div class="write-tools">
         <select id="write-type" aria-label="写作字体">
+          <option value="sans">系统字体</option>
           <option value="serif">宋体 / Georgia</option>
-          <option value="sans">无衬线</option>
           <option value="mono">等宽</option>
         </select>
         <button id="write-less" aria-label="缩小字号">A−</button>
@@ -66,11 +75,13 @@ function openTextWriter({ item, categories, project, onSave, onDraft }) {
   const message = $("#write-alert");
   const saveButton = $("#write-save");
   const cat = $("#write-category");
+  const picker = resourceCategoryPicker(cat, $("#write-add-category"), categories, removal);
   const keywords = $("#write-keys");
   const pinned = $("#write-pinned");
   const desc = $("#write-desc");
   const sizeMenu = $("#write-type");
   const narrow = matchMedia("(max-width: 879px)");
+  const darkMode = matchMedia("(prefers-color-scheme: dark)");
   const prefix = project + ".writing.";
   let key = prefix + (item ? "entry." + item.id : "new");
   let editVersion = 0, feedbackTimer;
@@ -101,10 +112,6 @@ function openTextWriter({ item, categories, project, onSave, onDraft }) {
     };
     titles[code].oninput = resizeTitle;
   }
-  for (const [value, label] of Object.entries(categories)) {
-    cat.add(new Option(label.zh || label.en || value, value));
-  }
-
   function resizeTitle() {
     const title = titles[lang];
     title.style.height = "auto";
@@ -116,7 +123,7 @@ function openTextWriter({ item, categories, project, onSave, onDraft }) {
     const words = (raw.match(/[\p{L}\p{N}]+(?:['’–-][\p{L}\p{N}]+)*/gu) || []).length;
     const paras = raw.trim() ? raw.trim().split(/\n\s*\n/).length : 0;
     $("#write-count").textContent = (lang === "en" ? words.toLocaleString() + " 词" : chars.toLocaleString() + " 字") +
-      "　·　" + paras.toLocaleString() + " 段";
+      " · " + paras.toLocaleString() + " 段";
   }
   function switchLanguage(code) {
     lang = code;
@@ -133,7 +140,7 @@ function openTextWriter({ item, categories, project, onSave, onDraft }) {
     resizeTitle();
     count();
   }
-  function restore(record) {
+  function restore(record, newCategory) {
     for (const code of ["zh", "en"]) {
       titles[code].value = record?.title?.[code] || "";
       bodies[code].value = record?.text?.[code] || "";
@@ -141,7 +148,7 @@ function openTextWriter({ item, categories, project, onSave, onDraft }) {
       bodies[code].scrollTop = 0;
     }
     pinned.checked = record?.pinned === true;
-    cat.value = Object.hasOwn(categories, record?.category) ? record.category : "other";
+    picker.reset(record?.category, newCategory);
     keywords.value = record?.keywords || "";
   }
   function read() {
@@ -157,7 +164,7 @@ function openTextWriter({ item, categories, project, onSave, onDraft }) {
     clearTimeout(timer);
     if (!changed || cached) return;
     try {
-      localStorage.setItem(key, JSON.stringify({ record: read(), lang }));
+      localStorage.setItem(key, JSON.stringify({ record: read(), lang, newCategory: picker.newCategory() }));
       cached = true;
       setState("草稿已暂存于此浏览器", "draft");
     } catch {
@@ -181,19 +188,21 @@ function openTextWriter({ item, categories, project, onSave, onDraft }) {
     bodies[lang].focus({ preventScroll: true });
   }
   function appearance(save = true) {
-    if (!["serif", "sans", "mono"].includes(settings.type)) settings.type = "serif";
+    if (!["serif", "sans", "mono"].includes(settings.type)) settings.type = "sans";
     if (!Number.isInteger(settings.size) || settings.size < 15 || settings.size > 28) settings.size = 19;
-    if (typeof settings.night !== "boolean") settings.night = matchMedia("(prefers-color-scheme: dark)").matches;
+    const night = typeof settings.night === "boolean" ? settings.night : darkMode.matches;
     sizeMenu.value = dialog.dataset.type = settings.type;
     dialog.style.setProperty("--body-size", settings.size + "px");
     $("#write-less").disabled = settings.size <= 15;
     $("#write-more").disabled = settings.size >= 28;
     $("#write-size").textContent = settings.size;
-    dialog.toggleAttribute("data-night", settings.night);
-    $("#write-night").innerHTML = settings.night ? sun : moon;
-    $("#write-night").title = settings.night ? "浅色模式" : "深色模式";
+    dialog.toggleAttribute("data-night", night);
+    $("#write-night").innerHTML = night ? sun : moon;
+    $("#write-night").title = night ? "切换到浅色模式" : "切换到深色模式";
+    $("#write-night").setAttribute("aria-pressed", String(night));
     if (save) try { localStorage.setItem(prefix + "appearance", JSON.stringify(settings)); } catch {}
   }
+  function syncTheme() { appearance(false); }
   function onInput(event) {
     if (event.target === sizeMenu) return;
     editVersion++;
@@ -224,11 +233,12 @@ function openTextWriter({ item, categories, project, onSave, onDraft }) {
     backup();
     const version = editVersion;
     saving = true;
+    $("[data-delete-category]").disabled = true;
     saveButton.disabled = true;
     $("#write-saved").hidden = true;
     setState("正在保存…");
     try {
-      await onSave(record, lang);
+      await onSave(record, lang, picker.newCategory());
       clearCache();
       key = prefix + "entry." + id;
       base = record;
@@ -255,6 +265,7 @@ function openTextWriter({ item, categories, project, onSave, onDraft }) {
       warn(error.message);
     } finally {
       saving = false;
+      $("[data-delete-category]").disabled = false;
       saveButton.disabled = false;
     }
   }
@@ -267,6 +278,7 @@ function openTextWriter({ item, categories, project, onSave, onDraft }) {
     window.removeEventListener("resize", layout);
     window.removeEventListener("beforeunload", guard);
     window.removeEventListener("pagehide", backup);
+    darkMode.removeEventListener("change", syncTheme);
     document.removeEventListener("visibilitychange", backup);
     dialog.close();
     dialog.remove();
@@ -290,7 +302,11 @@ function openTextWriter({ item, categories, project, onSave, onDraft }) {
   $("#write-focus").onclick = () => focusMode(true);
   $("#write-exit").onclick = () => focusMode(false);
   $("#write-back").onclick = leave;
-  $("#write-night").onclick = () => { settings.night = !settings.night; appearance(); };
+  $("#write-night").onclick = () => {
+    settings.night = !dialog.hasAttribute("data-night");
+    if (settings.night === darkMode.matches) delete settings.night;
+    appearance();
+  };
   $("#write-more").onclick = () => { settings.size++; appearance(); };
   $("#write-less").onclick = () => { settings.size--; appearance(); };
   sizeMenu.onchange = () => { settings.type = sizeMenu.value; appearance(); };
@@ -324,11 +340,12 @@ function openTextWriter({ item, categories, project, onSave, onDraft }) {
   window.addEventListener("resize", layout);
   window.addEventListener("beforeunload", guard);
   window.addEventListener("pagehide", backup);
+  darkMode.addEventListener("change", syncTheme);
   document.addEventListener("visibilitychange", backup);
   const recovery = load(key);
   const restored = recovery?.record?.kind === "text";
   const source = restored ? recovery.record : item;
-  restore(source);
+  restore(source, restored ? recovery.newCategory : undefined);
   changed = cached = restored;
   setState(restored ? "已恢复浏览器草稿" : item ? "已打开本机资料" : "新建纯文本", restored ? "draft" : "");
   appearance(false);

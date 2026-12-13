@@ -2,11 +2,13 @@
 
 [Project overview](../README.md) · [简体中文](guide.zh-CN.md)
 
-To try the example, open `index.html` in your browser. Use the top bar to switch between English and Chinese or light and dark mode. On a phone, open the menu in the upper left.
+Open `index.html` in a browser to try the example. The site opens in **Modern** by default. In the top bar, select the left icon with a rectangular portrait for **Classic** or the right icon with a round portrait for **Modern**. The active icon is blue. Hover over an icon to see its name. On phones, the navigation menu is at the top right in Modern and the top left in Classic.
+
+Use the other controls in the top bar to switch languages or toggle dark mode. The browser remembers these choices separately from the layout.
 
 **Keep the full template for editing.** Make a working copy for your own content and use a separate folder for the published site. The exported `homepage-site.zip` contains only the files visitors need.
 
-[Start the editor](#start-the-editor) · [Make your first edit](#make-your-first-edit) · [Publish to GitHub](#publish-from-the-editor) · [Export a ZIP](#export-and-publish) · [Edit the files directly](#edit-the-files-directly)
+[Start the editor](#start-the-editor) · [Make your first edit](#make-your-first-edit) · [Resource categories](#manage-resource-categories) · [Publish to GitHub](#publish-from-the-editor) · [Export a ZIP](#export-and-publish) · [Edit the files directly](#edit-the-files-directly)
 
 ## Start the editor
 
@@ -28,8 +30,8 @@ The management interface is in Chinese. The controls below are listed by their o
 
 1. Open **个人资料** (Profile). Choose **保留现有资料** (Keep existing content) to replace the examples one by one, or **从空白开始** (Start from scratch) for a blank draft. Opening the editor leaves your files unchanged. The browser remembers your choice for this project. Switching browsers or addresses, or clearing browser data, may bring the prompt back.
 2. Enter your name under **姓名** in at least one language. For bilingual fields, the site uses the available text when the other language is empty. Supply both versions if you want a translation.
-3. Check the live preview on the right, or select **预览** (Preview) on a narrow screen. Switch between **中** and **EN**, then try the desktop and phone icons. Draft text and new attachments exist only in this tab until you save. Reloading or closing it loses unsaved edits.
-4. Select **保存到本机** (Save locally) to write changes to your working copy. Open **访客视图** ([Visitor view](http://127.0.0.1:4173/preview/)) to check the saved site and test downloads. To discard all changes since your last save, select **撤销修改** (Discard changes).
+3. Check the live preview on the right. In **资源** (Resources), **资源分类** (Categories) and on narrow screens, select **预览** (Preview) to open it. Try **中** and **EN**, the desktop and phone icons, and both layouts in the preview. Save changes to the form before closing or reloading the tab to keep your edits and attachments.
+4. Select **保存到本机** (Save locally) to write changes to your working copy. Open **更多操作** (More actions) at the top right and choose **访客视图** ([Visitor view](http://127.0.0.1:4173/preview/)) to check the saved site and test downloads. To discard changes since your last save, choose **撤销修改** (Discard changes) from the same menu.
 5. When ready, [publish from the editor](#publish-from-the-editor) or [export a ZIP](#export-and-publish) for manual upload.
 
 ### Find a setting or section
@@ -43,8 +45,24 @@ The management interface is in Chinese. The controls below are listed by their o
 | 新闻 · News | Write blog posts and research updates. Select 置顶这篇文章 to pin a post. Pinned and regular posts each appear newest first. |
 | 研究 · Research | Manage published papers and working papers, including PDF attachments. |
 | 教学 · Teaching and 学生 · Students | Group courses and syllabi by institution. Organize students by degree or project. |
-| 资源 · Resources and 资源分类 · Categories | Select 置顶这份资源 to pin a file, such as your CV. Replace the PDF under **个人简历（CV）** or add one in the **个人简历** category. Update your CV and homepage history separately. |
+| 资源 · Resources | Choose **添加资源** (Add resource), then **写纯文本** ([Write text](#write-a-plain-text-resource)) or **上传文件** (Upload file). Pinning a resource moves it to the top of the Resources page only. |
+| 资源分类 · Categories | [Create, rename, reorder or delete categories](#manage-resource-categories) for files and plain text. Visitors see only categories that contain resources. |
 | 网站设置 · Site settings | Set the initial language, theme, footer date, visible pages and paper search options. Visitors' own language and theme choices take precedence when browser storage is available. |
+
+### Upload a file
+
+1. Choose **资源 → 添加资源 → 上传文件**. Drop one file into the upload area or click to select it. The resource name defaults to the filename without its extension. Where available, check the image, PDF or text preview.
+2. Select a category. Open **更多选项** (More options) for the English name, descriptions, keywords and **置顶这份资源** (Pin this resource). Choose **保存到本机** to save.
+
+To update your CV, replace the PDF under **个人简历（CV）** or add one in the **个人简历** category. Update your homepage history separately.
+
+### Manage resource categories
+
+- **Add a category while editing.** Beside **资源分类**, choose **添加分类** (Add category). Enter a name in Chinese, English or both. Choose **添加并选用** (Add and select), then save the resource to reuse the category elsewhere.
+- **Edit the list.** Open **资源 → 管理分类** (Manage categories). Add a category or expand an existing one to change its name or move it up or down. Choose **保存到本机** to save the list.
+- **Delete a category.** Choose **删除分类** (Delete category), select a category and review the number of affected items. Confirm to move its files and text to **其他** (Other). All content stays intact. This default category cannot be deleted.
+
+Changes in the management form take effect when you choose **保存到本机**. Until then, **更多操作 → 撤销修改** discards all unsaved edits. In the quick upload dialog and the writer's **设置** (Settings), confirming deletion of a saved category updates the local project immediately. Your open file or text draft stays in the form.
 
 ### Start over or restore the examples
 
@@ -53,7 +71,7 @@ Under **网站设置 → 模板与资料** (Site settings → Template and conte
 - **清空资料草稿** (Clear draft) clears personal details, links, history and section entries. It restores the default grayscale avatar and keeps your site settings and resource categories. Enter a name before saving.
 - **恢复示例** (Restore examples) loads the original bilingual data, settings and four attachments, including the sample CV, from [tools/example/](../tools/example/). Keep this folder intact. To recover your own earlier content, use a local backup.
 
-Review the draft and choose **保存到本机** to apply it or **撤销修改** to return to the last saved version.
+Review the draft and choose **保存到本机** to apply it or **更多操作 → 撤销修改** to return to the last saved version.
 
 ### Attachments, backups and conflicts
 
@@ -65,16 +83,18 @@ If another tab or a manual edit changed the files, the editor warns of a conflic
 
 ### Write a plain text resource
 
-1. Start the editor and choose **资源 → 写纯文本** or [open the writer](http://127.0.0.1:4173/admin/#write). Enter a title and press Enter to start the body. Write in Chinese, English or both. A missing translation falls back to the available text.
+1. Start the editor and choose **资源 → 添加资源 → 写纯文本** or [open the writer](http://127.0.0.1:4173/admin/#write). Enter a title and press Enter to start the body. Write in Chinese, English or both. A missing translation falls back to the available text.
 2. Use **专注** to hide the toolbars and Esc to bring them back. The footer shows a live count. Its font, size and theme controls affect only the writing view. Open **设置** to choose a category, add keywords or a summary, or pin the piece.
-3. The browser keeps a temporary draft for the current project. Return to **写纯文本** for an unfinished new piece or expand a saved entry and choose **编辑纯文本**. Clearing site data removes temporary drafts.
-4. Press **⌘S** or **Ctrl+S** to save this piece to the project. Check it in [visitor view](http://127.0.0.1:4173/preview/#resources) before publishing. Visitors can share a link ending in `#resources/ID` or download the displayed body as a UTF-8 .txt file. Paragraphs and spacing are preserved.
+3. The browser keeps a temporary draft for the current project. Return to **添加资源 → 写纯文本** for an unfinished new piece or expand a saved entry and choose **编辑纯文本**. Clearing site data removes temporary drafts.
+4. Press **⌘S** or **Ctrl+S** to save this piece to the project. Check it in [visitor view](http://127.0.0.1:4173/preview/#resources) before publishing. Readers can use the small and large **A** buttons to change the text size, share a link ending in `#resources/ID` or download the displayed body as a UTF-8 .txt file. Paragraphs and spacing are preserved.
 
 ![The local writer with its language switch, text statistics and resource settings](images/text-writer.png)
 
 ### Add a post or upload a file quickly
 
-With the editor running, open [News](http://127.0.0.1:4173/#news) and choose **New post** (写文章), or open [Resources](http://127.0.0.1:4173/#resources) and choose **Upload resource** (上传资源). Expand the optional translation field if needed. **Save to project** (保存到项目) writes directly to your local files. A blank resource name defaults to the filename. Files with matching names are stored separately. Use the [editor](http://127.0.0.1:4173/admin/) to revise or delete existing entries.
+With the editor running, open [News](http://127.0.0.1:4173/#news) and choose **New post** (写文章). On [Resources](http://127.0.0.1:4173/#resources), choose **Add resource** (添加资源), then **Write text** (写纯文本) to open the writer or **Upload file** (上传文件) to open the quick form.
+
+For posts, expand the translation field if needed. For files, select or drop a file and open **More options** for translations, descriptions, keywords and pinning. **Save to project** (保存到项目) writes directly to local files. A blank resource name defaults to the filename. Files with matching names are stored separately. Use the [editor](http://127.0.0.1:4173/admin/) to revise or delete existing entries.
 
 ## Publish from the editor
 
@@ -97,7 +117,7 @@ For later updates, click **发布到 GitHub** again. Unchanged files need no new
 ## Export and publish
 
 1. In [Visitor view](http://127.0.0.1:4173/preview/), check both languages, links and downloads. Replace the sample profiles, papers, student records, posts and resources. Confirm that every visible detail and attachment is suitable for public access.
-2. Choose **导出网站** (Export site) at the top of the editor. On a narrow screen, look for the download icon. If you have unsaved edits, you can confirm a save before export. The browser downloads `homepage-site.zip`. Publishing to GitHub is a separate step.
+2. Choose **更多操作 → 导出网站** (More actions → Export site) at the top right of the editor. If you have unsaved edits, you can confirm a save before export. The browser downloads `homepage-site.zip`. Publishing to GitHub is a separate step.
 3. Extract the ZIP into an empty folder and open its `index.html` to check the result. When viewing local files, some browsers open PDFs or text documents directly. Right-click the link to save a copy.
 4. Copy the **contents of the extracted folder** into the GitHub Pages publishing directory. Include `index.html`, the hidden `.nojekyll` file and all sibling files and folders. Preserve the folder structure. No build step is needed. Keep your working project and ZIP outside the published directory.
 5. On later updates, remove obsolete files from the publishing directory so old download links no longer work.
@@ -121,15 +141,15 @@ You can skip this section if you use the management interface. In your working c
 | [content.js](../content.js) | `profile`, `experience`, `education`, `socialLinks`, `teaching` and `studentGroups` |
 | [content/news.js](../content/news.js) | `newsItems` for blog posts and research updates |
 | [content/publications.js](../content/publications.js) | `publications` for papers and `paperSearch` for search options |
-| [content/resources.js](../content/resources.js) | `resourceCategories` and `resources` for downloads |
+| [content/resources.js](../content/resources.js) | `resourceCategories` and `resources` for files and plain text |
 
 ### Profile, history and teaching
 
 - In `profile`, set `company` and `position` for the current affiliation and role. Each string in `bio.en` or `bio.zh` becomes a paragraph. Wrap a phrase such as `**Example University**` in double asterisks for dark blue emphasis. Add research interests in `interests`. Set `updated` to a month such as `"2026-12"` or to `""` to hide it. Site preferences live in `profile.settings` when configured.
-- For a portrait, set `profile.avatar` to a path such as `"assets/photo.jpg"`. A vertical image with a 5∶6 aspect ratio works well. Keep `assets/avatar.svg` for the browser tab icon.
+- For a portrait, set `profile.avatar` to a path such as `"assets/photo.jpg"`. A vertical image with a 5∶6 aspect ratio works well. Keep `assets/avatar.svg` for the browser tab icon and the default portrait.
 - For both history lists, set `institution`, `start` and `end`. Use `position` in `experience` and `degree` in `education`. Use `end: ""` for an ongoing entry. List entries newest first and use `[]` to hide an entire list. Update the current position in `profile` separately.
 - Education entries also accept optional bilingual `location` and `minor` fields. Dates and locations appear on the right on desktop and below the degree and minor on phones.
-- To change the fonts, edit `--font-heading` for names, headings and schools, and `--font-body` for body text at the top of [style.css](../style.css). Browsers use the first available font for each character.
+- In [style.css](../style.css), edit `--font-heading` for names and headings and `--font-body` for body text. Use the `:root` block for Modern and `:root[data-style="classic"]` for Classic. Browsers use the first available font for each character.
 - In `socialLinks`, replace the example Google Scholar, ORCID, GitHub, LinkedIn and arXiv links with full profile URLs. Use `""` to hide an icon. Reorder the lines to change the icon order.
 - In `teaching`, add each course to the institution's `courses` array. For a `syllabus` or paper attachment, use a full HTTPS URL or a relative path such as `"assets/paper.pdf"`. Omit optional links when unavailable. In `studentGroups`, edit each group's `title` and `students` list.
 
@@ -145,7 +165,11 @@ Pinned resources appear first. Each group keeps its file order. Set `file` to a 
 
 Define category labels in `resourceCategories`. Set each item's `category` to a matching key such as `"cv"`. Start a key with a lowercase English letter and use only lowercase letters, digits, underscores and hyphens. Keep `other` for missing or unrecognized categories. Uploaders can choose any category. Visitors see only categories with resources.
 
-On the [Resources page](http://127.0.0.1:4173/preview/#resources), combine category and file format filters. Search covers English and Chinese titles, plain text bodies, descriptions, category labels, filenames and keywords. It skips the text inside attachments. Try `文献 Excel` with the samples. Every space-separated term must match. The **×** clears the query and keeps the filters. **Reset filters** restores the full list.
+On the [Resources page](http://127.0.0.1:4173/preview/#resources), Modern shows categories and item counts in a sidebar on desktop and a dropdown on phones. The format menu appears when there are multiple formats. Classic uses category and format dropdowns at all sizes. Switching layouts keeps your filters and search.
+
+Search covers English and Chinese titles, plain text bodies, descriptions, category labels, formats, filenames and keywords. It skips the text inside attachments. Try `文献 Excel` with the samples. Every space-separated term must match. The **×** clears the query and keeps the filters. **Reset filters** restores the full list.
+
+Use **Preview** in visitor view or on the published site to open PDFs and images (PNG, JPEG, GIF and WebP) hosted on your site. You can also preview TXT, MD, CSV and TSV files up to 256 KiB. When you open `index.html` directly, only images support inline preview. You can still download the files.
 
 ### Papers, search and citations
 
