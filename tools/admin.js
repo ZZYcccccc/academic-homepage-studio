@@ -78,11 +78,11 @@
     experience: ["职业经历", "work", "仍在任职时勾选「至今」，英文主页会显示 Present。", "任职"],
     education: ["教育经历", "degree", "在读时勾选「至今」。学校所在地和辅修专业可留空。", "学历"],
     socialLinks: ["学术与社交链接", "link", "粘贴个人页面的完整网址。留空即可隐藏对应图标。"],
-    newsItems: ["新闻", "news", "编辑博客与研究动态。访客按日期从新到旧阅读。", "文章", "news"],
+    newsItems: ["新闻", "news", "置顶文章优先显示，置顶和普通文章分别按日期从新到旧排列。", "文章", "news"],
     publications: ["研究", "file", "填写论文和附件。访客将看到按发表状态和年份分组的论文。", "论文", "research"],
     teaching: ["教学", "book", "按学校管理课程，可添加课程简介和教学大纲。", "学校", "teaching"],
     studentGroups: ["学生", "people", "按培养阶段或项目分组。请只填写可以公开的资料。", "分组", "students"],
-    resources: ["资源", "folder", "管理简历与下载资料。保存时会将替换或移除的旧附件移入本机备份。", "资源", "resources"],
+    resources: ["资源", "folder", "置顶资源优先显示，同组按下方顺序排列。保存时，替换或移除的旧附件会移入本机备份。", "资源", "resources"],
     resourceCategories: ["资源分类", "tag", "上传时可选择所有分类，访客只能看到已有资料的分类。", "分类", "resources"],
     settings: ["网站设置", "settings", "设置首次访问时的语言与外观。访客自己的选择会优先生效。"]
   };
@@ -248,7 +248,8 @@
       }
       case "newsItems":
         return grid(one("type", "分类", { values: [["blog", "博客"], ["research", "研究动态"]] }),
-          one("date", "日期", { type: "date" })) + both("title", "标题") +
+          one("date", "日期", { type: "date" })) + check(path + ".pinned", "置顶这篇文章") +
+          both("title", "标题") +
           both("body", "正文", { rows: 6, placeholder: "段落之间留一个空行" }) +
           both("summary", "摘要", { rows: 3, placeholder: "默认使用正文首段" }) +
           one("url", "相关链接", { placeholder: "https:// 或 #research" });
@@ -275,7 +276,7 @@
       case "students":
         return both("name", "姓名") + one("year", "就读年份") + both("topic", "研究方向");
       case "resources":
-        return fileField(`${path}.file`, "文件") +
+        return fileField(`${path}.file`, "文件") + check(path + ".pinned", "置顶这份资源") +
           grid(one("category", "资源分类", { values: choices(draft.resourceCategories) }),
             one("keywords", "关键词", { placeholder: "如 Python、统计学" })) +
           both("title", "资源名称", { placeholder: "留空时使用文件名" }) +
@@ -313,7 +314,9 @@
 
   function summary(type, record) {
     const [name, detail] = entryName(type, record);
-    return `<span>${escape(name || "待填写")}${detail ? `<small>${escape(detail)}</small>` : ""}</span>`;
+    const pin = (type === "newsItems" || type === "resources") && record.pinned === true
+      ? '<span class="entry-pin">已置顶</span>' : "";
+    return `<span>${pin}${escape(name || "待填写")}${detail ? `<small>${escape(detail)}</small>` : ""}</span>`;
   }
 
   function entries(path) {

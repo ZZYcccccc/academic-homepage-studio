@@ -479,6 +479,18 @@
   };
   let newsFilter = "all";
 
+  // Stable sorting keeps the editor's order for resources and same-day news.
+  function pinnedFirst(a, b) {
+    return Number(b.pinned === true) - Number(a.pinned === true);
+  }
+
+  function pinLabel(item) {
+    if (item.pinned !== true) return "";
+    return `<span class="pin-label"><svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M14 3l7 7-3 1-4 5-1 4-9-9 4-1 5-4zM9 15l-6 6"/>
+    </svg>${t("Pinned", "置顶")}</span>`;
+  }
+
   function newsDate(item) {
     const date = new Date(`${item.date}T00:00:00Z`);
     if (Number.isNaN(date.getTime())) return "";
@@ -490,7 +502,8 @@
 
   function news() {
     if (!newsItems.length) return `<p class="empty">${t("No posts yet.", "暂无文章。")}</p>`;
-    const entries = [...newsItems].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    const entries = [...newsItems].sort((a, b) =>
+      pinnedFirst(a, b) || (b.date || "").localeCompare(a.date || ""));
     const tabs = Object.entries(newsTypes).filter(([key]) =>
       key === "all" || entries.some(item => item.type === key)
     );
@@ -505,11 +518,11 @@
         const excerpt = (translated(item.summary) || translated(item.body)).split(/\n\s*\n/)[0];
         const limit = t(185, 85);
         return `
-          <article class="news-item" data-type="${escape(item.type)}"
+          <article class="news-item${item.pinned === true ? " is-pinned" : ""}" data-type="${escape(item.type)}"
             ${newsFilter === "all" || item.type === newsFilter ? "" : "hidden"}>
             <div class="news-meta">${newsDate(item)}<span>${local(newsTypes[item.type])}</span></div>
             <div>
-              <h2><a href="#news/${encodeURIComponent(item.id)}">${local(item.title)}</a></h2>
+              <h2>${pinLabel(item)}<a href="#news/${encodeURIComponent(item.id)}">${local(item.title)}</a></h2>
               <p>${escape(excerpt.length > limit ? excerpt.slice(0, limit).trimEnd() + "…" : excerpt)}</p>
             </div>
           </article>`;
@@ -526,7 +539,7 @@
     return `${back}
       <article class="news-post">
         <h1>${local(item.title)}</h1>
-        <div class="news-meta">${newsDate(item)}<span>${local(newsTypes[item.type])}</span></div>
+        <div class="news-meta">${newsDate(item)}<span>${local(newsTypes[item.type])}</span>${pinLabel(item)}</div>
         ${translated(item.body).split(/\n\s*\n/).map(p => `<p>${escape(p)}</p>`).join("")}
         ${related ? `<p>${related}</p>` : ""}
       </article>`;
@@ -539,13 +552,13 @@
     return `${size} ${["B", "KB", "MB", "GB"][unit]}`;
   }
 
-  function resourceDetails(item) {
+  function resourceDetails(item, index) {
     const file = fileLink(item.file);
     const name = item.filename || file.split(/[?#]/)[0].split("/").pop();
     const extension = name.lastIndexOf(".");
     const format = extension > 0 ? name.slice(extension + 1).toUpperCase() : "";
     const category = Object.hasOwn(resourceCategories, item.category) ? item.category : "other";
-    return { item, file, name, category, format };
+    return { item, index, file, name, category, format };
   }
 
   function resourceControls(entries) {
@@ -566,8 +579,8 @@
   }
 
   function bindResourceSearch() {
-    const rows = [...main.querySelectorAll(".resource-item")].map((el, index) => {
-      const { item, name, category, format } = resourceDetails(resources[index]);
+    const rows = [...main.querySelectorAll(".resource-item")].map(el => {
+      const { item, name, category, format } = resourceDetails(resources[el.dataset.index]);
       const text = [name, item.title?.en, item.title?.zh, item.description?.en, item.description?.zh,
         item.keywords, ...Object.values(resourceCategories[category] || {})].join(" ").toLowerCase();
       return { el, category, format, text };
@@ -585,18 +598,18 @@
     if (!resources.length) return `<p class="empty">${t("No resources yet.", "暂无资源。")}</p>`;
     // Some browsers preview a local text file instead of downloading it.
     const target = location.protocol === "file:" ? 'target="_blank" rel="noopener"' : "";
-    const entries = resources.map(resourceDetails);
-    return resourceControls(entries) + `<div class="resource-list">${entries.map(({ item, file, name, category, format }) => {
+    const entries = resources.map(resourceDetails).sort((a, b) => pinnedFirst(a.item, b.item));
+    return resourceControls(entries) + `<div class="resource-list">${entries.map(({ item, index, file, name, category, format }) => {
       const info = [translated(resourceCategories[category]), format, fileSize(item.bytes)].filter(Boolean).join(" · ");
       const description = translated(item.description);
       const title = escape(translated(item.title) || name || t("Untitled resource", "未命名资源"));
       return `
-        <article class="resource-item">
+        <article class="resource-item${item.pinned === true ? " is-pinned" : ""}" data-index="${index}">
           <svg class="file-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M14 2H5a1 1 0 0 0-1 1v18a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8zM14 2v6h6M8 12h8M8 16h6"/>
           </svg>
           <div>
-            <h2>${title}</h2>
+            <h2>${pinLabel(item)}${title}</h2>
             ${description ? `<p>${escape(description)}</p>` : ""}
             ${info ? `<small>${escape(info)}</small>` : ""}
           </div>

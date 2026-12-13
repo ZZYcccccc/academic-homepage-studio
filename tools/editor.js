@@ -83,6 +83,9 @@
               <input name="keywords" placeholder="${t("e.g. Python, statistics", "例如 Python、统计学")}">
             </label>
           </div>`}
+        <label class="pin-option"><input type="checkbox" name="pinned">
+          ${post ? t("Pin this post", "置顶这篇文章") : t("Pin this resource", "置顶这份资源")}
+        </label>
         ${fields(post, t("En", "Zh"), true)}
         <button class="translation" type="button" aria-expanded="false" aria-controls="translation">
           ${t("Chinese translation (optional)", "英文版（选填）")}

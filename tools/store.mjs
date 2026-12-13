@@ -115,6 +115,9 @@ function validate(data) {
       && ["published", "working"].includes(paper.status || "working"));
     for (const field of ["pdf", "url", "data", "arxiv", "code"]) link(paper[field]);
   }
+  for (const { pinned } of [...newsItems, ...resources]) {
+    requireData(pinned === undefined || typeof pinned === "boolean");
+  }
   const ids = new Set();
   for (const article of newsItems) {
     const { date, type, id } = article;

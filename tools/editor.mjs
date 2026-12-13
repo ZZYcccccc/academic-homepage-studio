@@ -100,6 +100,7 @@ async function handleForm(req, kind, res) {
   const pair = field => ({ zh: text(field + "Zh"), en: text(field + "En") });
   const id = randomUUID();
   const title = pair("title");
+  const pinned = form.get("pinned") === "on";
   if (kind === "news") {
     const type = text("type"), date = text("date"), body = pair("body"), url = text("url");
     if (!["blog", "research"].includes(type) || !/^\d{4}-\d\d-\d\d$/.test(date) ||
@@ -108,7 +109,7 @@ async function handleForm(req, kind, res) {
     if (url && (!URL.canParse(url) || !["https:", "http:"].includes(new URL(url).protocol))) {
       fail(400, "invalid_url");
     }
-    prepend(kind, { id, type, date, title, body, url });
+    prepend(kind, { id, type, date, pinned, title, body, url });
   } else {
     const category = text("category") || "other";
     if (!/^[a-z][a-z0-9_-]{0,63}$/.test(category)) fail(400, "invalid_form");
@@ -117,7 +118,7 @@ async function handleForm(req, kind, res) {
     if (!title.en && !title.zh) title.en = title.zh = filename;
     const path = writeAttachment(upload);
     try {
-      prepend(kind, { id, category, keywords: text("keywords"), title, description: pair("description"),
+      prepend(kind, { id, category, pinned, keywords: text("keywords"), title, description: pair("description"),
         file, filename, bytes: bytes.length });
     } catch (error) {
       unlinkSync(path);

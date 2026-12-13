@@ -40,10 +40,10 @@ The management interface is in Chinese. The controls below are listed by their o
 | 个人简介 · Biography | Write your introduction and research interests. Leave a blank line between paragraphs. |
 | 职业经历 · Experience and 教育经历 · Education | List the latest entry first. Check 至今 for a current position or degree in progress. School location and minor are optional. Enter only the subject for a minor. The site adds “Minor in” or “辅修” automatically. |
 | 学术与社交链接 · Academic and social links | Paste full profile URLs. Clear a URL to hide its icon. |
-| 新闻 · News | Write blog posts and research updates. Separate paragraphs with blank lines. The latest post appears first. |
+| 新闻 · News | Write blog posts and research updates. Select 置顶这篇文章 to pin a post. Pinned and regular posts each appear newest first. |
 | 研究 · Research | Manage published papers and working papers, including PDF attachments. |
 | 教学 · Teaching and 学生 · Students | Group courses and syllabi by institution. Organize students by degree or project. |
-| 资源 · Resources and 资源分类 · Categories | Replace the PDF under **个人简历（CV）** or add one in the **个人简历** category. Update your CV and homepage history separately. |
+| 资源 · Resources and 资源分类 · Categories | Select 置顶这份资源 to pin a file, such as your CV. Replace the PDF under **个人简历（CV）** or add one in the **个人简历** category. Update your CV and homepage history separately. |
 | 网站设置 · Site settings | Set the initial language, theme, footer date, visible pages and paper search options. Visitors' own language and theme choices take precedence when browser storage is available. |
 
 ### Start over or restore the examples
@@ -126,9 +126,11 @@ You can skip this section if you use the management interface. In your working c
 
 ### News and resources
 
+You can pin multiple posts and resources. Expand an entry, check or clear its pin option, save and publish. The quick post and upload forms also offer this option. Filters and searches apply to pinned items too. When editing files directly, add `pinned: true` to the entry. Remove the field or set it to `false` to unpin.
+
 Give each post a unique `id` and keep it stable so shared links continue to work. Use `"blog"` or `"research"` for `type`, `YYYY-MM-DD` for `date` and an optional related link in `url`.
 
-Resources appear in file order. Set `file` to a path relative to `index.html`. Optional fields include `filename` for the suggested download name, `bytes` for the displayed size and `keywords` for search. When retiring an item manually, check whether any other entry uses the attachment before removing it from the working and published folders.
+Pinned resources appear first. Each group keeps its file order. Set `file` to a path relative to `index.html`. Optional fields include `filename` for the suggested download name, `bytes` for the displayed size and `keywords` for search. When retiring an item manually, check whether any other entry uses the attachment before removing it from the working and published folders.
 
 Define category labels in `resourceCategories`. Set each item's `category` to a matching key such as `"cv"`. Start a key with a lowercase English letter and use only lowercase letters, digits, underscores and hyphens. Keep `other` for missing or unrecognized categories. Uploaders can choose any category. Visitors see only categories with files.
 
