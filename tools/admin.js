@@ -48,6 +48,7 @@
   };
 
   const icons = {
+    edit: "M13 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M17 3l4 4M10 14l-1 4 4-1L22 6l-4-4z",
     book: "M12 6c-3-2-7-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-3-1-7-1-10 1v14",
     person: "M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2",
     text: "M4 5h16M4 10h16M4 15h16M4 20h10",
@@ -99,7 +100,9 @@
   const socialLabels = {
     googleScholar: "Google Scholar", orcid: "ORCID", github: "GitHub", linkedin: "LinkedIn", arxiv: "arXiv"
   };
-  let current = Object.hasOwn(panels, location.hash.slice(1)) ? location.hash.slice(1) : "profile";
+  const startWriting = location.hash === "#write";
+  let current = startWriting ? "resources" :
+    Object.hasOwn(panels, location.hash.slice(1)) ? location.hash.slice(1) : "profile";
 
   function navigation() {
     $("#panels").innerHTML = groups.map(([heading, keys]) => `
@@ -276,6 +279,11 @@
       case "students":
         return both("name", "姓名") + one("year", "就读年份") + both("topic", "研究方向");
       case "resources":
+        if (item.kind === "text") {
+          return button(icon("edit") + "编辑纯文本", `data-write-edit="${escape(path)}"`, "outline") +
+            check(path + ".pinned", "置顶这份资源") +
+            one("category", "资源分类", { values: choices(draft.resourceCategories) });
+        }
         return fileField(`${path}.file`, "文件") + check(path + ".pinned", "置顶这份资源") +
           grid(one("category", "资源分类", { values: choices(draft.resourceCategories) }),
             one("keywords", "关键词", { placeholder: "如 Python、统计学" })) +
@@ -307,7 +315,8 @@
       case "courses": return [title(item.title), [item.code, title(item.term)].filter(Boolean).join(" · ")];
       case "studentGroups": return [title(item.title), `${item.students.length} 名学生`];
       case "students": return [title(item.name), item.year];
-      case "resources": return [title(item.title) || item.filename, title(draft.resourceCategories[item.category] || draft.resourceCategories.other)];
+      case "resources": return [title(item.title) || item.filename,
+        [item.kind === "text" && "纯文本", title(draft.resourceCategories[item.category] || draft.resourceCategories.other)].filter(Boolean).join(" · ")];
       case "resourceCategories": return [title(item), item.zh && item.en ? item.en : ""];
     }
   }
@@ -322,7 +331,9 @@
   function entries(path) {
     const type = path.split(".").at(-1);
     const records = Object.entries(get(path));
-    if (!records.length) return '<p class="empty">还没有内容，点击上方的添加按钮开始。</p>';
+    if (!records.length) return type === "resources"
+      ? '<p class="empty">还没有资源。可以直接写一篇纯文本，也可以上传文件。</p>'
+      : '<p class="empty">还没有内容，点击上方的添加按钮开始。</p>';
     return records.map(([key, record], i) => {
       const id = `${path}.${key}`;
       const reserved = type === "resourceCategories" && key === "other";
@@ -356,7 +367,10 @@
       default: body = entries(current);
     }
     const disabled = draft.profile.settings.hidden.includes(route);
-    $("#panel").innerHTML = `<div class="head"><h1>${name}</h1>${noun ? add(current, noun) : ""}</div>
+    const actions = current === "resources" ? `<div class="actions">
+      ${button(icon("edit") + "写纯文本", "data-write-new", "primary")}
+      ${button(icon("upload") + "上传文件", 'data-add="resources"', "outline")}</div>` : noun ? add(current, noun) : "";
+    $("#panel").innerHTML = `<div class="head"><h1>${name}</h1>${actions}</div>
       <p class="intro">${intro}${disabled ? " 此栏目已隐藏，可在网站设置中开启。" : ""}</p>${body}`;
     for (const el of document.querySelectorAll("[data-entry]")) el.open = open.includes(el.dataset.entry);
     navigation();
@@ -494,10 +508,10 @@
     if (!previewHTML) return;
     const { settings } = draft.profile;
     let route = panels[current][4] || "home";
-    const activePost = $(".entry[open]")?.dataset.entry;
-    if (current === "newsItems" && activePost && get(activePost)?.id) {
-      route = "news/" + encodeURIComponent(get(activePost).id);
-    }
+    const opened = $(".entry[open]")?.dataset.entry;
+    const entry = opened && get(opened);
+    if (current === "newsItems" && entry?.id) route = "news/" + encodeURIComponent(entry.id);
+    if (current === "resources" && entry?.kind === "text") route = "resources/" + encodeURIComponent(entry.id);
     const config = { route, language: previewLanguage, theme: settings.theme };
     const data = JSON.stringify(draft, (_, value) => uploads.get(value)?.url || value).replaceAll("<", "\\u003c");
     const source = `<script>
@@ -622,10 +636,11 @@
     if (event.target.type === "file") selectFile(event.target);
   });
   $("#fields").addEventListener("toggle", event => {
-    if (current !== "newsItems") return;
+    if (!event.target.dataset.entry || (current !== "newsItems" && current !== "resources")) return;
     if (event.target.open) {
       for (const other of document.querySelectorAll(".entry[open]")) {
-        if (other !== event.target) other.open = false;
+        if (other !== event.target && (current === "newsItems" ||
+          get(event.target.dataset.entry)?.kind === "text" || get(other.dataset.entry)?.kind === "text")) other.open = false;
       }
     }
     showPreview();
@@ -649,6 +664,8 @@
     const target = event.target.closest("button");
     if (!target || operation) return;
     const { add, remove, move, by, clear } = target.dataset;
+    if (target.hasAttribute("data-write-new")) return writeResource();
+    if (target.hasAttribute("data-write-edit")) return writeResource(get(target.dataset.writeEdit));
     if (add) return moveOrEdit("add", add);
     if (remove) return moveOrEdit("remove", remove);
     if (move) return moveOrEdit("move", move, Number(by));
@@ -677,7 +694,7 @@
   };
   new ResizeObserver(sizePreview).observe(stage);
   window.addEventListener("keydown", event => {
-    if ($("#github").open) return;
+    if ($("#github").open || $("#writer")?.open) return;
     if (event.key === "Escape") {
       menu(false);
       expand(false);
@@ -759,6 +776,10 @@
       if (!any(name)) return invalid(`resourceCategories.${key}`, "请填写分类名称。");
     }
     for (const [i, resource] of data.resources.entries()) {
+      if (resource.kind === "text") {
+        if (!any(resource.title) || !any(resource.text)) return invalid(`resources.${i}.title`, "请打开纯文本，填写标题和正文。");
+        continue;
+      }
       if (!resource.file) return invalid(`resources.${i}.file`, "请选择资源文件。");
       if (!any(resource.title)) {
         const name = resource.filename || resource.file.split("/").pop();
@@ -784,6 +805,36 @@
     offline: "无法连接本机服务。请确认启动编辑的终端仍在运行。"
   };
 
+  function writeResource(item) {
+    openTextWriter({
+      item,
+      categories: draft.resourceCategories,
+      project: setupKey,
+      onDraft: existing => notice(existing
+        ? "草稿已暂存在此浏览器。展开该资源，点「编辑纯文本」继续写。"
+        : "草稿已暂存在此浏览器。点「写纯文本」继续写。"),
+      onSave: async (entry, lang) => {
+        // Only commit this text. Leave unrelated unsaved forms and uploads in the editor.
+        const merge = rows => rows.some(row => row.id === entry.id)
+          ? rows.map(row => row.id === entry.id ? entry : row) : [entry, ...rows];
+        const data = { ...saved, resources: merge(saved.resources) };
+        const payload = new FormData();
+        payload.set("revision", revision);
+        payload.set("changed", '["resources"]');
+        payload.set("data", JSON.stringify(data));
+        const result = await postSave(payload);
+        if (!result.ok) throw Error(messages[result.error] || messages.write_failed);
+        saved.resources = result.data.resources;
+        draft.resources = merge(draft.resources);
+        previewLanguage = lang;
+        const index = draft.resources.findIndex(row => row.id === entry.id);
+        renderPanel(["resources." + index]);
+        updateStatus();
+        showPreview();
+      }
+    });
+  }
+
   async function save() {
     if (!dirty || operation) return;
     const data = structuredClone(draft);
@@ -801,6 +852,18 @@
       payload.set(key, upload.file);
     }
     if (size > 160 * 1024 * 1024) return error(messages.too_large);
+    const result = await postSave(payload);
+    if (!result.ok) return error(messages[result.error] || messages.write_failed);
+    Object.assign(saved, result.data);
+    draft = structuredClone(saved);
+    closeFiles();
+    renderPanel(openEntries());
+    showPreview();
+    updateStatus("已保存到本机");
+    return true;
+  }
+
+  async function postSave(payload) {
     operation = "正在保存…";
     error("");
     updateStatus();
@@ -814,19 +877,12 @@
       result = { ok: false, error: "offline" };
     }
     operation = "";
-    if (!result.ok) {
-      updateStatus();
-      return error(messages[result.error] || messages.write_failed);
+    if (result.ok) {
+      revision = result.revision;
+      acknowledge();
     }
-    revision = result.revision;
-    acknowledge();
-    Object.assign(saved, result.data);
-    draft = structuredClone(saved);
-    closeFiles();
-    renderPanel(openEntries());
-    showPreview();
-    updateStatus("已保存到本机");
-    return true;
+    updateStatus();
+    return result;
   }
 
   async function restoreExample() {
@@ -1084,6 +1140,11 @@
     if (location.hash === "#github" && !github.open) githubAction("status");
   }
   window.addEventListener("hashchange", openPublishSettings);
+  window.addEventListener("hashchange", () => {
+    if (location.hash !== "#write" || operation || $("#github").open || $("#writer")?.open) return;
+    showPanel("resources");
+    writeResource();
+  });
   async function start() {
     const response = await fetch("/preview/");
     if (!response.ok) throw Error("preview");
@@ -1099,6 +1160,10 @@
     sizePreview();
     showPreview();
     openPublishSettings();
+    if (startWriting) {
+      history.replaceState(null, "", "#resources");
+      writeResource();
+    }
   }
   start().catch(() => {
     $("#startup").textContent = "管理页加载失败，请检查本机编辑器和项目文件，然后刷新页面。";

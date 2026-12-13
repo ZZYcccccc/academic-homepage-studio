@@ -1,6 +1,7 @@
 .admin-link { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 html[lang="en"] .admin-link [lang="zh-CN"],
 html[lang="zh-CN"] .admin-link [lang="en"] { display: none; }
+.edit-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 20px; }
 .edit-button {
   display: inline-flex;
   align-items: center;

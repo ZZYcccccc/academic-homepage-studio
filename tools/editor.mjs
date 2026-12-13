@@ -15,7 +15,8 @@ export const project = createHash("sha256").update(realpathSync(resolve(import.m
 const token = randomUUID();
 const publish = createPublisher();
 const publicFiles = new Set(["index.html", "site.js", "content.js", "style.css",
-  "tools/editor.css", "tools/editor.js", "tools/admin.css", "tools/admin.js"]);
+  "tools/editor.css", "tools/editor.js", "tools/admin.css", "tools/admin.js",
+  "tools/writer.css", "tools/writer.js"]);
 const types = {
   ".html": "text/html", ".css": "text/css", ".js": "text/javascript",
   ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",

@@ -63,6 +63,7 @@ const strings = value => Array.isArray(value) && value.every(string);
 const records = value => Array.isArray(value) && value.every(record);
 const pair = (value, test = string) => record(value) && (test(value.zh) || test(value.en))
   && [value.zh, value.en].every(v => v === undefined || test(v));
+const filledPair = value => pair(value) && Boolean(value.zh?.trim() || value.en?.trim());
 
 function link(value, mode = "relative") {
   if (value === undefined || value === "") return;
@@ -128,7 +129,18 @@ function validate(data) {
     link(article.url, "news");
   }
   requireData(pair(resourceCategories.other) && Object.values(resourceCategories).every(label => pair(label)));
+  // Only written resources require a stable route. Keep older files without IDs valid.
+  const resourceIds = new Set(resources.filter(item => item.kind !== "text").map(item => item.id));
   for (const item of resources) {
+    if (item.kind === "text") {
+      requireData(string(item.id) && item.id.trim() && item.id.isWellFormed() && !resourceIds.has(item.id)
+        && filledPair(item.title) && filledPair(item.text) && item.file === undefined
+        && (item.description === undefined || pair(item.description))
+        && (item.keywords === undefined || string(item.keywords))
+        && (item.category === undefined || string(item.category)));
+      resourceIds.add(item.id);
+      continue;
+    }
     requireData(pair(item.title) && string(item.file) && item.file && (!item.filename || string(item.filename)));
     link(item.file);
   }
@@ -147,6 +159,7 @@ export function exampleDraft() {
     validate(data);
     const files = {};
     for (const item of data.resources) {
+      if (item.kind === "text") continue;
       const name = basename(item.file);
       const bytes = exampleFile(name);
       if (item.file !== "assets/resources/" + name || item.bytes !== bytes.length) fail(400, "invalid_file");
@@ -233,12 +246,20 @@ async function prepareFiles(form, data, changed) {
     }
   }
   if (changed.has("profile")) await replace(data.profile, "avatar");
-  if (changed.has("resources")) for (const item of data.resources) await replace(item, "file");
+  if (changed.has("resources")) {
+    for (const item of data.resources) if (item.kind !== "text") await replace(item, "file");
+  }
   if (changed.has("publications")) for (const paper of data.publications) await replace(paper, "pdf");
   if (changed.has("teaching")) {
     for (const school of data.teaching) for (const course of school.courses) await replace(course, "syllabus");
   }
   return [...uploads.values()];
+}
+
+// JSON leaves these two line separators unescaped. Pasted code after one must
+// never look like a new top-level declaration to the next save.
+export function stringifyContent(value) {
+  return JSON.stringify(value, null, 2).replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
 }
 
 // Only replace selected declarations. Keep unrelated content and explanatory comments unchanged.
@@ -255,7 +276,7 @@ function render(file, source, data, changed) {
     const segment = source.slice(index, declarations[i + 1]?.index);
     const end = segment.search(/;(?=\s*(?:\/\/[^\n]*\s*)*$)/);
     if (end < 0) fail(500, "write_failed");
-    next = next.slice(0, index) + "const " + key + " = " + JSON.stringify(data[key], null, 2)
+    next = next.slice(0, index) + "const " + key + " = " + stringifyContent(data[key])
       + next.slice(index + end);
   }
   new Script(next, { filename: file }); // Compile only, without executing the script.

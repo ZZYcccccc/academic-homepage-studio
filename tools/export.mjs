@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import zlib from "node:zlib";
-import { existing, fail } from "./store.mjs";
+import { existing, fail, stringifyContent } from "./store.mjs";
 
 const required = [
   "index.html", "style.css", "site.js", "LICENSE", "assets/avatar.svg",
@@ -33,7 +33,17 @@ function assetName(link) {
 
 function script(fields) {
   return Buffer.from(Object.entries(fields).map(([key, value]) =>
-    `const ${key} = ${JSON.stringify(value, null, 2)};\n`).join("\n"));
+    `const ${key} = ${stringifyContent(value)};\n`).join("\n"));
+}
+
+// Text lives in the content script. Readers generate the download in their
+// selected language, so no attachment or local writer state needs publishing.
+function publicResource(item) {
+  if (item.kind !== "text") return item;
+  const { kind, id, title, text, description, category, keywords, pinned } = item;
+  const languages = value => value && { zh: value.zh, en: value.en };
+  return { kind, id, title: languages(title), text: languages(text), description: languages(description),
+    category, keywords, pinned };
 }
 
 export function publicFiles(data) {
@@ -44,7 +54,7 @@ export function publicFiles(data) {
   const newsItems = hidden.has("news") ? [] : data.newsItems;
   const publications = hidden.has("research") ? [] : data.publications;
   const paperSearch = hidden.has("research") ? {} : data.paperSearch;
-  const resources = hidden.has("resources") ? [] : data.resources;
+  const resources = hidden.has("resources") ? [] : data.resources.map(publicResource);
   const used = new Set(resources.map(item =>
     Object.hasOwn(data.resourceCategories, item.category) ? item.category : "other"));
   const resourceCategories = Object.fromEntries(

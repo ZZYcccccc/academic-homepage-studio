@@ -19,9 +19,12 @@
     const heading = main.querySelector(".page-heading");
     if (!heading || heading.querySelector("[data-editor]")) return;
     const label = key === "news" ? t("New post", "写文章") : t("Upload resource", "上传资源");
-    heading.insertAdjacentHTML("beforeend", `<button class="edit-button" type="button" data-editor="${key}">
+    const write = key === "resources" ? `<a class="edit-button" href="/admin/#write">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M17 3l4 4M10 14l-1 4 4-1L22 6l-4-4z"/></svg>
+      ${t("Write text", "写纯文本")}</a>` : "";
+    heading.insertAdjacentHTML("beforeend", `<div class="edit-actions">${write}<button class="edit-button" type="button" data-editor="${key}">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>${label}
-    </button>`);
+    </button></div>`);
   }
   new MutationObserver(addQuickAction).observe(main, { childList: true });
   addQuickAction();

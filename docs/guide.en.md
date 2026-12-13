@@ -63,6 +63,15 @@ When you save in the management interface, the editor copies previous versions o
 
 If another tab or a manual edit changed the files, the editor warns of a conflict. Copy your draft text somewhere safe, reload the editor, review the newer version and reapply your changes.
 
+### Write a plain text resource
+
+1. Start the editor and choose **资源 → 写纯文本** or [open the writer](http://127.0.0.1:4173/admin/#write). Enter a title and press Enter to start the body. Write in Chinese, English or both. A missing translation falls back to the available text.
+2. Use **专注** to hide the toolbars and Esc to bring them back. The footer shows a live count. Its font, size and theme controls affect only the writing view. Open **设置** to choose a category, add keywords or a summary, or pin the piece.
+3. The browser keeps a temporary draft for the current project. Return to **写纯文本** for an unfinished new piece or expand a saved entry and choose **编辑纯文本**. Clearing site data removes temporary drafts.
+4. Press **⌘S** or **Ctrl+S** to save this piece to the project. Check it in [visitor view](http://127.0.0.1:4173/preview/#resources) before publishing. Visitors can share a link ending in `#resources/ID` or download the displayed body as a UTF-8 .txt file. Paragraphs and spacing are preserved.
+
+![The local writer with its language switch, text statistics and resource settings](images/text-writer.png)
+
 ### Add a post or upload a file quickly
 
 With the editor running, open [News](http://127.0.0.1:4173/#news) and choose **New post** (写文章), or open [Resources](http://127.0.0.1:4173/#resources) and choose **Upload resource** (上传资源). Expand the optional translation field if needed. **Save to project** (保存到项目) writes directly to your local files. A blank resource name defaults to the filename. Files with matching names are stored separately. Use the [editor](http://127.0.0.1:4173/admin/) to revise or delete existing entries.
@@ -126,15 +135,17 @@ You can skip this section if you use the management interface. In your working c
 
 ### News and resources
 
+Each plain text entry in the resources array has a unique `id`, `kind: "text"`, and `title` and `text` objects with `zh` or `en` strings. Omit `file` for these entries. Keep the ID unchanged to preserve shared links.
+
 You can pin multiple posts and resources. Expand an entry, check or clear its pin option, save and publish. The quick post and upload forms also offer this option. Filters and searches apply to pinned items too. When editing files directly, add `pinned: true` to the entry. Remove the field or set it to `false` to unpin.
 
 Give each post a unique `id` and keep it stable so shared links continue to work. Use `"blog"` or `"research"` for `type`, `YYYY-MM-DD` for `date` and an optional related link in `url`.
 
 Pinned resources appear first. Each group keeps its file order. Set `file` to a path relative to `index.html`. Optional fields include `filename` for the suggested download name, `bytes` for the displayed size and `keywords` for search. When retiring an item manually, check whether any other entry uses the attachment before removing it from the working and published folders.
 
-Define category labels in `resourceCategories`. Set each item's `category` to a matching key such as `"cv"`. Start a key with a lowercase English letter and use only lowercase letters, digits, underscores and hyphens. Keep `other` for missing or unrecognized categories. Uploaders can choose any category. Visitors see only categories with files.
+Define category labels in `resourceCategories`. Set each item's `category` to a matching key such as `"cv"`. Start a key with a lowercase English letter and use only lowercase letters, digits, underscores and hyphens. Keep `other` for missing or unrecognized categories. Uploaders can choose any category. Visitors see only categories with resources.
 
-On the [Resources page](http://127.0.0.1:4173/preview/#resources), combine category and file format filters. Search covers English and Chinese titles, descriptions, category labels, filenames and keywords. It skips the text inside attachments. Try `文献 Excel` with the samples. Every space-separated term must match. The **×** clears the query and keeps the filters. **Reset filters** restores the full list.
+On the [Resources page](http://127.0.0.1:4173/preview/#resources), combine category and file format filters. Search covers English and Chinese titles, plain text bodies, descriptions, category labels, filenames and keywords. It skips the text inside attachments. Try `文献 Excel` with the samples. Every space-separated term must match. The **×** clears the query and keeps the filters. **Reset filters** restores the full list.
 
 ### Papers, search and citations
 
