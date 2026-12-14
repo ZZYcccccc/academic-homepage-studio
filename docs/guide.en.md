@@ -61,6 +61,12 @@ The management interface is in Chinese. The controls below are listed by their o
 
 To update your CV, expand **个人简历（CV）** and choose **更换文件** (Replace file). Select one file. Update the employment and education sections separately.
 
+### Browse and order resources
+
+In [Resources](http://127.0.0.1:4173/admin/#resources), use the pin button to pin or unpin as many entries as you want. Select **手动排序** (manual order) to drag items within the pinned or unpinned group. You can also use the up and down arrows. On a phone, expand the entry to reveal them. Save and publish to make this the default order.
+
+Visitors can switch between list and card views. The browser remembers this choice when local storage is available. Use the sort button to order entries by name, creation date, update date or file size in either direction. When sorting by size, text entries, links and files without a recorded size appear last. **Default order** restores the author's arrangement. Use the back arrow or browser Back to return to the same entry with your filters and sorting intact.
+
 ### Dates and versions
 
 In [Resources](http://127.0.0.1:4173/admin/#resources), expand an entry and open **时间与版本**. The editor timestamps new resources and updates the edited entry when you save changes to its content, labels or attachment. Reordering the list or toggling history visibility does not create a new version. For older projects without creation dates, the first edit uses the previous resource data file's modification time as an estimate.
@@ -248,9 +254,9 @@ Define category labels in `resourceCategories`. Set each item's `category` to a 
 
 Tags are optional. If the file has no tag list yet, you can add `const resourceTags = { "tag-demo": { zh: "入门", en: "Beginner" } };` and give an item `tags: ["tag-demo"]`. Use each ID at most once per item. To rename a tag, change its labels and keep its ID. Only tags used by public resources are exported.
 
-On the [Resources page](http://127.0.0.1:4173/preview/#resources), Modern shows category counts in a sidebar on desktop and a dropdown on phones. Its type or format menu appears when there are multiple choices. Classic uses dropdowns at all sizes. Switching layouts preserves the filters and search.
+On the [Resources page](http://127.0.0.1:4173/preview/#resources), Modern shows category counts in a sidebar on wide screens. Classic, narrower screens and collections of three or fewer entries use a dropdown. Category and format menus appear only when they offer multiple choices.
 
-Search covers titles, text entries, descriptions, categories, tags, types, formats, filenames, web addresses and keywords in both languages. It skips attachment contents. Try `文献 Excel` with the samples. Every space-separated term must match. **×** clears the query and keeps the filters. **Reset filters** restores the full list.
+Search covers titles, text entries, descriptions, categories, tags, types, formats, filenames, web addresses and keywords in both languages. It skips attachment contents. Try `文献 Excel` with the samples. Every space-separated term must match. Highlighted excerpts show matches outside the summary. **×** clears just the query. **Clear all filters** also resets the category, format and tags while keeping your view and sort order.
 
 In visitor view or on the published site, **Preview** opens supported images, audio and video, including MP3 and MP4. Playback depends on your browser. Text previews support files up to 256 KiB, including TXT, CSV, TSV and source code. Choose **Read** for formatted `.md` attachments. **Copy text** copies the original source. Code and raw HTML display as text and never run. Opening `index.html` directly limits attachment previews to images, audio and video. Download any file you cannot preview.
 

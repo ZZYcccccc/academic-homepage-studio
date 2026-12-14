@@ -64,18 +64,11 @@
     link: "M9 15l6-6m-5-2 2-2a5 5 0 0 1 7 7l-2 2m-3 3-2 2a5 5 0 0 1-7-7l2-2",
     news: "M4 20h15a2 2 0 0 0 2-2V4H7v14a2 2 0 0 1-4 0V8h4M11 9h6m-6 4h6m-6 4h3",
     file: "M14 2H5v20h14V7zM14 2v6h5M9 12h6M9 16h6",
-    image: "M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6M16 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0",
-    audio: "M3 10v4M7 6v12M11 3v18M15 7v10M19 5v14M22 10v4",
-    video: "M3 5h18v14H3zM10 9l5 3-5 3z",
-    code: "M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16",
-    table: "M3 4h18v16H3zM3 9h18M3 14h18M9 9v11M15 9v11",
-    markdown: "M2 5h20v14H2zM5 15V9l3 4 3-4v6m6-6v6m-2-2 2 2 2-2",
-    archive: "M3 4h18v5H3zM5 9v11h14V9m-9 4h4",
-    pdf: "M14 2H5v20h14V7zM14 2v6h5M8 17q5-1 5-7-1 5 4 6-6-3-9 1z",
     copy: "M8 8h12v13H8zM4 16V3h11",
     history: "M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l4 2",
     people: "M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1m1-16a4 4 0 0 1 0 7m1 3a5 5 0 0 1 4 5v1",
     folder: "M2 5h7l2 3h11v12H2z",
+    pin: "M7 3h10m-8 0v6l-4 4v2h14v-2l-4-4V3M12 15v6",
     tag: "M3 3h9l10 10-9 9L3 12zM7 7l1 1",
     settings: "M3 6h4m4 0h10M3 18h10m4 0h4M7 6a2 2 0 1 1 4 0 2 2 0 1 1-4 0m6 12a2 2 0 1 1 4 0 2 2 0 1 1-4 0",
     external: "M14 4h6v6m0-6L9 15m0-11H4v16h16v-5",
@@ -195,8 +188,7 @@
   }
 
   function resourceGlyph(item) {
-    const { type } = resourceTypes.describe(item);
-    return icon(type === "document" ? "file" : type === "text" && item.kind === "text" ? "edit" : type);
+    return resourceTypes.icon(resourceTypes.describe(item).type);
   }
 
   function localFileURL(key) {
@@ -842,6 +834,11 @@
     return `<div class="bar"><h2>${label}</h2>${add(path, label)}</div>` + entries(path);
   }
 
+  function resourceName(item) {
+    return title(item.title) || item.filename || item.file?.split(/[?#]/)[0].split("/").pop()
+      || (item.kind === "link" ? resourceTypes.webURL(item.url)?.hostname || "外部链接" : "上传文件");
+  }
+
   function entryName(type, item) {
     const start = String(item.start ?? "").trim();
     const end = String(item.end ?? "").trim();
@@ -861,7 +858,7 @@
       case "students": return [title(item.name), item.year];
       case "resources": {
         const domain = item.kind === "link" ? resourceTypes.webURL(item.url)?.hostname : "";
-        const name = title(item.title) || item.filename || (item.kind === "link" ? domain || "外部链接" : item.file ? "" : "上传文件");
+        const name = resourceName(item);
         const category = categoryDisplayName(draft.resourceCategories[categoryKey(item.category)], "zh");
         const tags = (item.tags || []).map(id => title(draft.resourceTags[id])).filter(Boolean).map(t => "#" + t);
         const format = item.kind === "text" ? (item.markdown ? "Markdown" : "纯文本")
@@ -913,10 +910,16 @@
       const id = `${path}.${key}`;
       const reserved = categories && key === "other";
       const pendingFile = type === "resources" && !record.kind && !record.file;
-      const move = (amount, label, iconName, disabled) => button(icon(iconName),
+      const move = (amount, label, iconName, disabled) => button(icon(iconName) + (type === "resources" ? `<span>${label}</span>` : ""),
         `data-move="${escape(id)}" data-by="${amount}" title="${label}" aria-label="${label}" ${disabled ? "disabled" : ""}`, "icon");
+      const moves = move(-1, "上移", "up", i === 0) + move(1, "下移", "down", i === records.length - 1);
       return `<details class="entry" data-entry="${escape(id)}">
-        ${categories ? `<summary draggable="true" data-category-key="${escape(key)}">
+        ${type === "resources" ? `<summary data-resource-key="${key}">
+          <span class="drag-grip" title="拖动排序" aria-hidden="true"></span>
+          <span class="resource-summary">${summary(type, record)}</span>
+          ${button(icon("pin"), `data-pin aria-label="置顶" aria-pressed="${!!record.pinned}" title="${record.pinned ? "取消置顶" : "置顶"}"`, "icon")}
+          <span class="resource-moves">${moves}</span>
+        </summary>` : categories ? `<summary draggable="true" data-category-key="${escape(key)}">
           <span class="drag-grip" title="拖动排序" aria-hidden="true"></span>
           <span class="category-summary">${summary(type, record)}</span>
           <span class="category-count">${counts.get(key) || 0} 份资源</span>
@@ -930,7 +933,7 @@
           ${type === "resources" && record.id && !pendingFile && !draft.profile.settings.hidden.includes("resources")
             ? `<div class="admin-share">${resourceShare.controls(i, "zh")}</div>` : ""}
           <div class="bar">
-            <div class="actions tight">${move(-1, "上移", "up", i === 0)}${move(1, "下移", "down", i === records.length - 1)}</div>
+            ${type === "resources" ? "" : `<div class="actions tight">${moves}</div>`}
             ${reserved ? '<span class="minor">默认分类</span>' : categories ? `<div class="actions">
               ${button("合并分类", `data-merge-category="${escape(key)}" aria-haspopup="dialog"`)}
               ${button("删除分类", `data-remove="${escape(id)}" aria-haspopup="dialog"`, "danger")}
@@ -949,22 +952,28 @@
     const select = $("#admin-resource-order");
     if (!select) return;
     const list = $(".library-list");
-    const original = [...list.children];
+    const original = [...list.children].map(node => ({ node, item: get(node.dataset.entry) }));
     select.value = resourceOrder;
     const apply = () => {
       resourceOrder = select.value;
-      const [field, direction] = resourceOrder.split("-");
-      const rows = original.map(node => ({ node, time: Date.parse(get(node.dataset.entry)[field]) }));
-      if (field) rows.sort((a, b) => {
-        if (Number.isNaN(a.time)) return Number.isNaN(b.time) ? 0 : 1;
-        if (Number.isNaN(b.time)) return -1;
-        return direction === "asc" ? a.time - b.time : b.time - a.time;
+      const manual = original.map(({ node, item }) => ({ node, item, name: resourceName(item) }))
+        .sort((a, b) => Number(!!b.item.pinned) - Number(!!a.item.pinned));
+      const rows = resourceTypes.sortRows(manual, resourceOrder, "zh");
+      rows.forEach(({ node, item }, i) => {
+        const sameGroup = next => !resourceOrder && next && !!item.pinned === !!next.item.pinned;
+        const up = sameGroup(rows[i - 1]);
+        const down = sameGroup(rows[i + 1]);
+        const header = node.querySelector("summary");
+        header.draggable = !!(up || down);
+        header.querySelector(".drag-grip").hidden = header.querySelector(".resource-moves").hidden = !header.draggable;
+        header.querySelector('[data-by="-1"]').disabled = !up;
+        header.querySelector('[data-by="1"]').disabled = !down;
+        if (list.children[i] !== node) list.insertBefore(node, list.children[i]);
       });
-      for (const { node } of rows) list.append(node);
-      for (const move of list.querySelectorAll("[data-move]")) move.hidden = !!field;
     };
     select.onchange = apply;
-    if (resourceOrder) apply();
+    apply();
+    bindSorting(list);
   }
 
   function renderPanel(open = []) {
@@ -998,6 +1007,10 @@
             <option value="updatedAt-asc">最早更新</option>
             <option value="createdAt-desc">最近创建</option>
             <option value="createdAt-asc">最早创建</option>
+            <option value="name-asc">名称升序</option>
+            <option value="name-desc">名称降序</option>
+            <option value="size-desc">文件从大到小</option>
+            <option value="size-asc">文件从小到大</option>
           </select>
           ${button(icon("folder") + "批量移动", 'data-batch-move aria-haspopup="dialog"')}
           ${button(icon("trash") + "批量删除", 'data-batch-delete aria-haspopup="dialog"', "danger")}
@@ -1007,8 +1020,10 @@
         <span role="status">已从草稿移除 ${deletions.at(-1).length} 份资源。保存前可撤销。</span>
         ${button(icon("undo") + "撤销删除", "data-undo-delete")}
       </div>` : "";
+    const hint = current === "resources" && draft.resources.length > 1
+      ? "可置顶多份资源。手动排序时，在置顶或普通资源组内拖动或用箭头移位。" : intro;
     $("#panel").innerHTML = `<div class="head"><h1>${name}</h1>${actions}</div>
-      <div class="intro bar"><p>${intro}${disabled ? " 此栏目已隐藏，可在网站设置中开启。" : ""}</p>${bulk}</div>${undo}
+      <div class="intro bar"><p>${hint}${disabled ? " 此栏目已隐藏，可在网站设置中开启。" : ""}</p>${bulk}</div>${undo}
       ${current === "resourceCategories" ? categoryIconOptions() : ""}
       ${library ? `<div class="library-list">${body}</div>` : body}`;
     if (current === "resources") bindResourceOrder();
@@ -1016,7 +1031,7 @@
     for (const el of document.querySelectorAll(".resource-versions")) {
       if (versionEditors.has(el.dataset.versionEditor)) el.open = true;
     }
-    if (current === "resourceCategories") bindCategorySorting($(".library-list"));
+    if (current === "resourceCategories") bindSorting($(".library-list"));
     for (const input of document.querySelectorAll(".resource-link input")) showLinkTarget(input);
     for (const host of document.querySelectorAll("[data-tag-picker]")) {
       const row = host.closest("[data-entry]");
@@ -1024,7 +1039,7 @@
       resourceTagPicker(host, draft.resourceTags, item.tags, ids => {
         if (ids.length) item.tags = ids;
         else delete item.tags;
-        row.querySelector("summary").innerHTML = summary("resources", item);
+        row.querySelector(".resource-summary").innerHTML = summary("resources", item);
         changed();
       });
     }
@@ -1033,27 +1048,54 @@
 
   const openEntries = () => Array.from(document.querySelectorAll(".entry[open]"), el => el.dataset.entry);
 
-  function bindCategorySorting(list) {
+  function canMoveResource(from, to) {
+    return !resourceOrder && to && from !== to && !!get(from.dataset.entry).pinned === !!get(to.dataset.entry).pinned;
+  }
+
+  function moveResource(from, to, by) {
+    if (!canMoveResource(from, to)) return;
+    const opened = expandedResources();
+    const rows = draft.resources;
+    const index = rows.indexOf(get(from.dataset.entry));
+    const end = rows.indexOf(get(to.dataset.entry));
+    rows.splice(end, 0, rows.splice(index, 1)[0]);
+    renderResources(opened);
+    const header = $(`[data-entry="resources.${end}"] > summary`);
+    const control = by && header.querySelector(`[data-by="${by}"]:enabled`);
+    (control || header).focus({ preventScroll: true });
+    header.scrollIntoView({ block: "nearest" });
+  }
+
+  function bindSorting(list) {
+    const categories = current === "resourceCategories";
     let source;
     let marker;
+    function destination(event) {
+      const row = event.target.closest(".entry");
+      if (!row || row === source.parentElement) return;
+      if (categories || canMoveResource(source.parentElement, row)) return row;
+    }
     function clearMarker() {
       marker?.classList.remove("insert-before", "insert-after");
       marker = null;
     }
     list.ondragstart = event => {
-      source = event.target.closest("[data-category-key]");
+      if (operation || event.target.closest("button")) return event.preventDefault();
+      source = event.target.closest('summary[draggable="true"]');
       if (!source) return;
-      event.dataTransfer.setData("application/x-resource-category", source.dataset.categoryKey);
+      event.dataTransfer.setData(categories ? "application/x-resource-category" : "application/x-resource",
+        source.dataset.categoryKey ?? source.dataset.resourceKey);
       event.dataTransfer.effectAllowed = "move";
       source.classList.add("dragging");
     };
     list.ondragover = event => {
       if (!source) return;
       event.preventDefault();
-      const target = event.target.closest(".entry");
+      const target = destination(event);
+      event.dataTransfer.dropEffect = target ? "move" : "none";
       if (marker === target) return;
       clearMarker();
-      if (!target || target === source.parentElement) return;
+      if (!target) return;
       marker = target;
       const below = source.parentElement.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING;
       marker.classList.add(below ? "insert-after" : "insert-before");
@@ -1069,8 +1111,10 @@
     list.ondrop = event => {
       if (!source) return;
       event.preventDefault();
-      const target = event.target.closest(".entry")?.querySelector("[data-category-key]");
-      if (!target || target === source) return;
+      const row = destination(event);
+      if (!row || operation) return;
+      if (!categories) return moveResource(source.parentElement, row);
+      const target = row.querySelector("[data-category-key]");
       const keys = Object.keys(draft.resourceCategories);
       const offset = keys.indexOf(target.dataset.categoryKey) - keys.indexOf(source.dataset.categoryKey);
       moveOrEdit("drag", source.parentElement.dataset.entry, offset);
@@ -1518,8 +1562,17 @@
         const bump = entry.querySelector("[data-version-bump]");
         if (bump) bump.checked = text.trim() !== uploads.get(get(name).file).originalVersion;
       }
-      const label = entry.querySelector(".category-summary") || entry.querySelector("summary");
+      const label = entry.querySelector(".category-summary, .resource-summary") || entry.querySelector("summary");
       label.innerHTML = summary(name.split(".").at(-2), get(name));
+      if (current === "resources" && path.endsWith(".pinned")) {
+        const pin = entry.querySelector("[data-pin]");
+        pin.title = input.checked ? "取消置顶" : "置顶";
+        pin.setAttribute("aria-pressed", String(input.checked));
+        const control = document.activeElement === input ? input : pin;
+        $("#admin-resource-order").onchange();
+        control.focus({ preventScroll: true });
+        control.scrollIntoView({ block: "nearest" });
+      }
     }
     changed();
   });
@@ -1558,6 +1611,16 @@
     const target = event.target.closest("button");
     if (!target || operation) return;
     const { add, remove, move, by, clear } = target.dataset;
+    if (target.hasAttribute("data-pin")) {
+      event.preventDefault();
+      target.closest(".entry").querySelector('[name$=".pinned"]').click();
+      return;
+    }
+    if (move && current === "resources") {
+      event.preventDefault();
+      const row = target.closest(".entry");
+      return moveResource(row, by === "1" ? row.nextElementSibling : row.previousElementSibling, by);
+    }
     if (target.hasAttribute("data-version-history")) return openVersions(get(target.closest("[data-entry]").dataset.entry));
     if (target.matches("[data-copy-resource], [data-share]")) {
       const item = get(target.closest("[data-entry]").dataset.entry);
