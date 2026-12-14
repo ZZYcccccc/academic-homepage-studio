@@ -24,7 +24,7 @@
   let dirty = false;
   let operation = "";
   let localChanges = pendingPublication(revision);
-  let openResources = [];
+  const deletions = [];
   let previewLanguage = "zh";
   let previewStyle = "modern";
   let device = "desktop";
@@ -52,6 +52,8 @@
   };
 
   const icons = {
+    back: "M15 5l-7 7 7 7",
+    trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13m-8 4v5m4-5v5",
     edit: "M13 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M17 3l4 4M10 14l-1 4 4-1L22 6l-4-4z",
     book: "M12 6c-3-2-7-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-3-1-7-1-10 1v14",
     person: "M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2",
@@ -402,14 +404,70 @@
     notice("已选中网址，请手动复制。");
   }
 
-  function openBatchMove() {
+  // Removed rows are kept outside the draft until a successful full save.
+  // Keep each row's position relative to its surviving neighbors, even after
+  // inserting another file or saving an article in the meantime.
+  const removedResources = () => deletions.flatMap(batch => batch.map(entry => entry.item));
+  const identity = item => item.id || item;
+  function removeDraftCategory(key, destination) {
+    // Undoing a deletion must respect later category changes.
+    removeResourceCategory({
+      resourceCategories: draft.resourceCategories,
+      resources: [...draft.resources, ...removedResources()]
+    }, key, destination);
+  }
+
+  function expandedResources() {
+    return new Set(openEntries().map(get).filter(Boolean).map(identity));
+  }
+
+  function renderResources(opened) {
+    const open = draft.resources.flatMap((row, index) =>
+      opened.has(identity(row)) ? ["resources." + index] : []);
+    renderPanel(open);
+    changed();
+  }
+
+  function deleteResources(items) {
+    if (!items.length) return;
+    $("#notice").hidden = true;
+    const selected = new Set(items);
+    const opened = expandedResources();
+    const batch = [];
+    draft.resources = draft.resources.filter((item, index, rows) => {
+      if (!selected.has(item)) return true;
+      batch.push({ item, next: rows[index + 1] && identity(rows[index + 1]), open: opened.has(identity(item)) });
+      return false;
+    });
+    deletions.push(batch);
+    renderResources(opened);
+    $("[data-undo-delete]").focus({ preventScroll: true });
+  }
+
+  function undoDelete() {
+    const batch = deletions.pop();
+    if (!batch) return;
+    const opened = expandedResources();
+    // Restore from the end so that the next row is already in place.
+    for (const { item, next, open } of batch.reverse()) {
+      const index = next === undefined ? -1 : draft.resources.findIndex(row => identity(row) === next);
+      draft.resources.splice(index < 0 ? draft.resources.length : index, 0, item);
+      if (open) opened.add(identity(item));
+    }
+    renderResources(opened);
+    ($("[data-undo-delete]") || $("[data-batch-delete]")).focus({ preventScroll: true });
+    notice(`已恢复 ${batch.length} 份资源。`);
+  }
+
+  function openBatch(deleting = false) {
     const dialog = document.createElement("dialog");
-    dialog.id = "batch-move";
-    dialog.className = "editor";
+    dialog.id = deleting ? "batch-delete" : "batch-move";
+    dialog.className = "editor batch-dialog";
     dialog.setAttribute("aria-labelledby", "batch-title");
+    const heading = deleting ? "批量删除" : "批量移动";
     dialog.innerHTML = `<form>
-      <h2 id="batch-title">批量移动</h2>
-      <div class="bar">
+      <h2 id="batch-title">${heading}</h2>
+      <div class="bar" data-selection>
         <label class="check"><input type="checkbox" data-select-all>全选</label>
         <output class="minor"></output>
       </div>
@@ -418,26 +476,50 @@
           <span>${summary("resources", item)}</span>
         </label>`).join("")}
       </div>
-      <label>移至分类<select name="destination" required>
-        <option value="">选择目标分类</option>${categoryOptions()}
-      </select></label>
+      ${deleting ? `<p data-impact hidden>保存前可以单独撤销这次删除。保存后，未被其他资料使用的本机附件会移入备份。分类和标签会保留。</p>` :
+        `<label>移至分类<select name="destination" required>
+          <option value="">选择目标分类</option>${categoryOptions()}
+        </select></label>`}
       <div class="editor-actions">
+        ${deleting ? button(icon("back") + "返回", "data-batch-back hidden") : ""}
         ${button("取消", "data-cancel")}
-        <button type="submit" disabled>移动</button>
+        <button type="submit" disabled>${deleting ? "下一步" : "移动"}</button>
       </div>
     </form>`;
     const form = dialog.querySelector("form");
     const all = form.querySelector("[data-select-all]");
     const choices = [...form.querySelectorAll("[data-batch-item]")];
     const submit = form.querySelector('[type="submit"]');
+    const cancel = form.querySelector("[data-cancel]");
+    const back = form.querySelector("[data-batch-back]");
+    const list = form.querySelector(".batch-list");
+    let reviewing = false;
+    let selectionScroll = 0;
     const selected = () => choices.filter(el => el.checked).map(el => draft.resources[el.value]);
     function update() {
       const items = selected();
-      const key = form.elements.destination.value;
+      const key = form.elements.destination?.value;
       all.indeterminate = items.length > 0 && items.length < choices.length;
       all.checked = items.length === choices.length;
       form.querySelector("output").textContent = `已选 ${items.length} / ${choices.length} 份`;
-      submit.disabled = !key || !items.some(item => categoryKey(item.category) !== key);
+      submit.disabled = deleting ? !items.length : !key || !items.some(item => categoryKey(item.category) !== key);
+    }
+    function review(active) {
+      if (active) selectionScroll = list.scrollTop;
+      reviewing = active;
+      form.querySelector("h2").textContent = active ? `删除这 ${selected().length} 份资源？` : heading;
+      form.querySelector("[data-selection]").hidden = active;
+      form.querySelector("[data-impact]").hidden = !active;
+      back.hidden = !active;
+      for (const choice of choices) {
+        choice.closest("label").hidden = active && !choice.checked;
+        choice.disabled = active;
+        choice.hidden = active;
+      }
+      dialog.toggleAttribute("data-review", active);
+      list.scrollTop = active ? 0 : selectionScroll;
+      submit.textContent = active ? "确认删除" : "下一步";
+      (active ? back : submit).focus({ preventScroll: true });
     }
     form.onchange = event => {
       if (event.target === all) for (const choice of choices) choice.checked = all.checked;
@@ -445,8 +527,14 @@
     };
     form.onsubmit = event => {
       event.preventDefault();
+      if (submit.disabled || operation) return;
+      if (deleting) {
+        if (!reviewing) return review(true);
+        dialog.close();
+        return deleteResources(selected());
+      }
       const key = form.elements.destination.value;
-      if (submit.disabled || !Object.hasOwn(draft.resourceCategories, key)) return;
+      if (!Object.hasOwn(draft.resourceCategories, key)) return;
       const items = selected().filter(item => categoryKey(item.category) !== key);
       for (const item of items) item.category = key;
       dialog.close();
@@ -455,7 +543,8 @@
       $("[data-batch-move]").focus({ preventScroll: true });
       notice(`已移动 ${items.length} 份资源。点击「保存到本机」保存修改。`);
     };
-    form.querySelector("[data-cancel]").onclick = () => dialog.close();
+    if (back) back.onclick = () => review(false);
+    cancel.onclick = () => dialog.close();
     dialog.onclose = () => dialog.remove();
     update();
     document.body.append(dialog);
@@ -490,7 +579,7 @@
       event.preventDefault();
       const target = form.elements.destination?.value;
       if (merge && (!target || target === key || !Object.hasOwn(tags, target))) return;
-      for (const row of rows) {
+      for (const row of [...rows, ...removedResources().filter(item => item.tags?.includes(key))]) {
         row.tags = [...new Set(row.tags.map(id => id === key ? target : id).filter(Boolean))];
         if (!row.tags.length) delete row.tags;
       }
@@ -716,11 +805,18 @@
       : noun ? add(current, noun) : "";
     const library = route === "resources";
     $("#work").classList.toggle("library", library);
-    const back = library && current !== "resources" ? button("返回资源", "data-back-resources", "back-resources") : "";
     const bulk = current === "resources" && draft.resources.length
-      ? button("批量移动", 'data-batch-move aria-haspopup="dialog"') : "";
-    $("#panel").innerHTML = `${back}<div class="head"><h1>${name}</h1>${actions}</div>
-      <div class="intro bar"><p>${intro}${disabled ? " 此栏目已隐藏，可在网站设置中开启。" : ""}</p>${bulk}</div>
+      ? `<div class="batch-actions">
+          ${button(icon("folder") + "批量移动", 'data-batch-move aria-haspopup="dialog"')}
+          ${button(icon("trash") + "批量删除", 'data-batch-delete aria-haspopup="dialog"', "danger")}
+        </div>` : "";
+    const undo = current === "resources" && deletions.length ? `
+      <div class="delete-pending">
+        <span role="status">已从草稿移除 ${deletions.at(-1).length} 份资源。保存前可撤销。</span>
+        ${button(icon("undo") + "撤销删除", "data-undo-delete")}
+      </div>` : "";
+    $("#panel").innerHTML = `<div class="head"><h1>${name}</h1>${actions}</div>
+      <div class="intro bar"><p>${intro}${disabled ? " 此栏目已隐藏，可在网站设置中开启。" : ""}</p>${bulk}</div>${undo}
       ${current === "resourceCategories" ? categoryIconOptions() : ""}
       ${library ? `<div class="library-list">${body}</div>` : body}`;
     for (const el of document.querySelectorAll("[data-entry]")) el.open = open.includes(el.dataset.entry);
@@ -808,6 +904,7 @@
           : "从草稿中删除这条记录及其下属内容？";
         const pendingFile = list === "resources" && !items[key].kind && !items[key].file;
         if (!pendingFile && !confirm(message)) return;
+        if (list === "resources") return deleteResources([items[key]]);
         items.splice(Number(key), 1);
         focus = list;
       } else {
@@ -828,19 +925,114 @@
     changed();
   }
 
-  function showPanel(key) {
-    if (!Object.hasOwn(panels, key)) return;
-    const manager = id => id === "resourceCategories" || id === "resourceTags";
-    if (current === "resources" && manager(key)) openResources = openEntries();
-    const backToResources = manager(current) && key === "resources";
-    current = key;
-    history.replaceState(null, "", "#" + key);
-    renderPanel(backToResources ? openResources : []);
-    if (!manager(key)) openResources = [];
-    menu(false);
-    window.scrollTo(0, 0);
-    showPreview();
+  // Store only a navigation token in browser history. Drafts and attachments
+  // stay in this tab, independent of which panel is visible.
+  const back = $("#admin-back");
+  const panelSession = crypto.randomUUID();
+  const visits = [{ key: current }];
+  let position = 0;
+  const marker = () => ({ panelSession, position });
+  history.scrollRestoration = "manual";
+  history.replaceState(marker(), "");
+  const manager = key => key === "resourceCategories" || key === "resourceTags";
+
+  function previousPanel() {
+    if (position) return visits[position - 1].key;
+    if (manager(current)) return "resources";
+    return current === "profile" ? "" : "profile";
   }
+
+  function updateBack() {
+    const key = previousPanel();
+    back.disabled = !!operation;
+    back.hidden = !key;
+    if (!key) return;
+    const name = panels[key][0];
+    back.querySelector(".back-label").textContent = name;
+    back.title = "返回" + name;
+    back.setAttribute("aria-label", back.title);
+    back.toggleAttribute("data-back-resources", key === "resources");
+  }
+
+  function capturePanel() {
+    const visit = visits[position];
+    visit.y = window.scrollY;
+    visit.open = openEntries();
+    visit.more = Array.from(document.querySelectorAll(".resource-more[open]"), row => row.closest("[data-entry]").dataset.entry);
+    if (current === "resources") {
+      visit.ids = draft.resources.map(item => item.id);
+    }
+  }
+
+  function displayPanel() {
+    const visit = visits[position];
+    current = visit.key;
+    const path = name => {
+      if (!visit.ids) return name;
+      const id = visit.ids[Number(name.split(".")[1])];
+      return id ? "resources." + draft.resources.findIndex(item => item.id === id) : name;
+    };
+    renderPanel(visit.open?.map(path));
+    for (const name of visit.more || []) {
+      const details = $(`[data-entry="${CSS.escape(path(name))}"] .resource-more`);
+      if (details) details.open = true;
+    }
+    menu(false);
+    updateBack();
+    error("");
+    showPreview();
+    window.scrollTo(0, visit.y || 0);
+    const heading = $("#panel h1");
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }
+
+  function showPanel(key, replace = false) {
+    if (!Object.hasOwn(panels, key)) return;
+    if (key === current && !replace) {
+      menu(false);
+      if (location.hash !== "#" + key) history.replaceState(marker(), "", "#" + key);
+      return;
+    }
+    capturePanel();
+    const last = key === "resources" && manager(current) && visits.findLast(visit => visit.key === key);
+    const next = last ? { ...last } : { key };
+    if (replace) {
+      visits[position] = next;
+      history.replaceState(marker(), "", "#" + key);
+    } else {
+      visits.splice(++position, Infinity, next);
+      history.pushState(marker(), "", "#" + key);
+    }
+    displayPanel();
+  }
+
+  back.onclick = () => {
+    if (operation) return;
+    if ($("#sidebar").classList.contains("open")) return menu(false);
+    if (position && history.state?.panelSession === panelSession) {
+      back.disabled = true;
+      history.back();
+    } else if (previousPanel()) showPanel(previousPanel(), true);
+  };
+
+  window.addEventListener("popstate", event => {
+    const state = event.state;
+    if (state?.panelSession !== panelSession || !visits[state.position] || state.position === position) return;
+    const modal = $("dialog[open]");
+    if (modal || operation || document.body.classList.contains("expanded")) {
+      // Never switch the panel underneath an active editor or a pending save.
+      history.go(position > state.position ? 1 : -1);
+      if (!operation) {
+        if (modal) modal.requestClose ? modal.requestClose() : modal.dispatchEvent(new Event("cancel", { cancelable: true })) && modal.close();
+        else expand(false);
+      }
+      return;
+    }
+    capturePanel();
+    position = state.position;
+    displayPanel();
+  });
 
   function menu(open) {
     $("#sidebar").classList.toggle("open", open);
@@ -851,6 +1043,7 @@
   function updateStatus(message = "") {
     clearTimeout(statusTimer);
     dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+    back.disabled = !!operation;
     $("#save").disabled = !dirty || !!operation;
     $("#discard").disabled = !dirty || !!operation;
     $("#export").disabled = !!operation;
@@ -865,7 +1058,7 @@
     }
     status.className = operation ? "" : dirty ? "dirty" : (message || localChanges) ? "saved" : "";
     if (message) statusTimer = setTimeout(() => updateStatus(), 2400);
-    $("#save").lastChild.textContent = operation === "正在保存…" ? "保存中…" : "保存到本机";
+    $("#save .save-detail").textContent = operation === "正在保存…" ? "中…" : "到本机";
   }
 
   function notice(message) {
@@ -886,6 +1079,7 @@
   function changed() {
     if (uploads.size) {
       const active = attachmentKeys(draft);
+      for (const item of removedResources()) if (item.file) active.add(item.file);
       for (const [key, upload] of uploads) {
         if (active.has(key)) continue;
         releaseUpload(upload);
@@ -942,11 +1136,6 @@
     const page = frame.contentDocument;
     if (!page || !page.querySelector("main")) return;
     page.addEventListener("click", event => {
-      const link = event.target.closest('a[href^="#"]');
-      if (link) {
-        event.preventDefault();
-        frame.contentWindow.location.hash = link.getAttribute("href");
-      }
       if (event.target.closest("#lang-toggle")) {
         previewLanguage = page.documentElement.lang === "en" ? "en" : "zh";
         for (const key of ["zh", "en"]) $("#" + key).setAttribute("aria-pressed", String(key === previewLanguage));
@@ -977,6 +1166,7 @@
   }
 
   function closeFiles() {
+    deletions.length = 0;
     for (const upload of uploads.values()) releaseUpload(upload);
     uploads.clear();
   }
@@ -1024,8 +1214,9 @@
     const oversized = files.find(file => file.size > 50 * 1024 * 1024);
     if (oversized) return error(`「${oversized.name}」超过 50 MB，请缩小后重新选择。`);
     let total = files.reduce((sum, file) => sum + file.size, 0);
+    const active = attachmentKeys(draft);
     for (const [key, upload] of uploads) {
-      if (key !== previous && key.startsWith("upload:")) total += upload.file.size;
+      if (key !== previous && key.startsWith("upload:") && active.has(key)) total += upload.file.size;
     }
     if (total > saveLimit) return error("本次选择与待保存的附件合计超过 160 MB，请分批添加并保存。");
     const [file] = files;
@@ -1146,7 +1337,7 @@
     for (const key of Object.keys(draft)) if (Array.isArray(draft[key])) draft[key] = [];
     for (const key of Object.keys(draft.socialLinks)) draft.socialLinks[key] = "";
     closeFiles();
-    showPanel("profile");
+    showPanel("profile", true);
     changed();
     $('[name="profile.name.zh"]').focus();
   }
@@ -1155,7 +1346,9 @@
     const target = event.target.closest("button");
     if (!target || operation) return;
     const { add, remove, move, by, clear } = target.dataset;
-    if (target.hasAttribute("data-batch-move")) return openBatchMove();
+    if (target.hasAttribute("data-batch-move")) return openBatch();
+    if (target.hasAttribute("data-batch-delete")) return openBatch(true);
+    if (target.hasAttribute("data-undo-delete")) return undoDelete();
     if (target.hasAttribute("data-tags")) return showPanel("resourceTags");
     if (target.dataset.mergeTag || target.dataset.deleteTag) {
       return changeTag(target.dataset.mergeTag || target.dataset.deleteTag, !!target.dataset.mergeTag);
@@ -1165,7 +1358,7 @@
       const select = target.closest(".category-field")?.querySelector("select");
       const selected = target.dataset.mergeCategory || select?.value || remove?.slice("resourceCategories.".length);
       return openCategoryRemoval(draft.resourceCategories, selected, { draft }, (key, destination) => {
-        removeResourceCategory(draft, key, destination);
+        removeDraftCategory(key, destination);
         renderPanel(openEntries());
         changed();
       }, mergeCategory);
@@ -1187,7 +1380,6 @@
     if (target.hasAttribute("data-copy-link")) return copyResourceLink(target);
     if (target.hasAttribute("data-write-edit")) return writeResource(get(target.dataset.writeEdit));
     if (target.hasAttribute("data-categories")) return showPanel("resourceCategories");
-    if (target.hasAttribute("data-back-resources")) return showPanel("resources");
     if (add) return moveOrEdit("add", add);
     if (remove) return moveOrEdit("remove", remove);
     if (move) return moveOrEdit("move", move, Number(by));
@@ -1238,10 +1430,10 @@
     if (!dirty || !confirm("撤销所有未保存的修改，回到上次保存的内容？")) return;
     closeFiles();
     draft = structuredClone(saved);
-    openResources = [];
+    for (const visit of visits) { visit.open = []; visit.more = []; visit.y = 0; }
     error("");
     updateStatus("已撤销修改");
-    showPanel(current);
+    showPanel(current, true);
   };
 
   // Point to the offending row even if a different panel is currently open.
@@ -1362,7 +1554,7 @@
             if (!result.ok) throw Error(messages[result.error] || messages.write_failed);
             removeResourceCategory(saved, key, destination);
           }
-          removeResourceCategory(draft, key, destination);
+          removeDraftCategory(key, destination);
           renderPanel(openEntries());
           changed();
         }
@@ -1487,7 +1679,7 @@
       for (const [key, value] of staged) uploads.set(key, value);
       draft = data;
       acknowledge();
-      showPanel("profile");
+      showPanel("profile", true);
     } catch (err) {
       for (const { url } of staged.values()) URL.revokeObjectURL(url);
       return error(err instanceof TypeError ? messages.offline : messages.example_unavailable);
@@ -1716,7 +1908,7 @@
     secret.value = "";
     publishAfterConnect = false;
     confirmedHead = undefined;
-    if (location.hash === "#github") history.replaceState(null, "", location.pathname + location.search);
+    if (location.hash === "#github") history.replaceState(marker(), "", "#" + current);
   };
   function openPublishSettings() {
     if (location.hash === "#github" && !github.open) githubAction("status");
@@ -1725,7 +1917,7 @@
   function openResourceShortcut() {
     const link = location.hash === "#link";
     if ((!link && location.hash !== "#write") || operation || $("dialog[open]")) return;
-    showPanel("resources");
+    showPanel("resources", true);
     if (link) moveOrEdit("add", "resources", 0, "link");
     else writeResource();
   }
@@ -1739,6 +1931,7 @@
       .replace(/(src|href)="(?!#|\/)/g, '$1="/preview/')
       .replace("<head>", `<head><base href="${location.origin}/preview/">`);
     renderPanel();
+    updateBack();
     updateStatus();
     $("#startup").hidden = true;
     $("#app").hidden = false;

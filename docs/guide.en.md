@@ -36,6 +36,8 @@ The management interface is in Chinese. The controls below are listed by their o
 4. Select **保存到本机** (Save locally) to write changes to your working copy. Open **更多操作** (More actions) at the top right and choose **访客视图** ([Visitor view](http://127.0.0.1:4173/preview/)) to check the saved site and test downloads. To discard changes since your last save, choose **撤销修改** (Discard changes) from the same menu.
 5. When ready, [publish from the editor](#publish-from-the-editor) or [export a ZIP](#export-and-publish) for manual upload.
 
+**Go back.** The arrow at the top left returns visitors to the previous page with their filters and scroll position intact. When visitors open a shared post or resource link directly, the arrow takes them to the corresponding list, then home. In the editor, going back to a previous section keeps unsaved edits and reopens expanded entries.
+
 ### Find a setting or section
 
 | Sidebar label | What to edit |
@@ -64,6 +66,14 @@ To update your CV, expand **个人简历（CV）** and choose **更换文件** (
 ### Add a web link
 
 Choose **资源 → 添加资源 → 添加外部链接**. Paste a full `https://` or `http://` URL without embedded credentials. Add a title in Chinese, English or both. Descriptions are optional in either language. Check the domain, choose a category and tags, then save. Visitors see the domain and can use **Open** to visit the destination in a new tab or **Copy link** to copy its address.
+
+### Delete resources in bulk
+
+1. Open **资源 → 批量删除** (Bulk delete). Check the items to remove or choose **全选** (Select all), then **下一步** (Next).
+2. Review the list and count. Choose **返回** (Back) to adjust the selection or **确认删除** (Confirm deletion) to remove the selected items from the draft.
+3. **Before saving**, choose **撤销删除** (Undo deletion) above the list to restore the last batch while keeping other edits. Repeat to restore earlier batches.
+
+When you choose **保存到本机**, the editor keeps categories, tags and attachments still in use. It moves unused attachments to a [local backup](#attachments-backups-and-conflicts).
 
 ### Manage resource categories
 

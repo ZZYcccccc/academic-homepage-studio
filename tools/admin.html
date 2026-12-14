@@ -29,10 +29,13 @@
         <span class="logo" data-icon="book"></span>
         主页管理
       </div>
+      <button type="button" id="admin-back" hidden>
+        <span data-icon="back"></span><span class="back-label"></span>
+      </button>
       <div class="save-group">
         <span id="status" role="status"></span>
         <button type="button" id="showPreview" aria-controls="viewer" aria-label="预览" title="预览主页"><span data-icon="eye"></span><span>预览</span></button>
-        <button type="button" class="primary" id="save" disabled><span data-icon="check"></span>保存到本机</button>
+        <button type="button" class="primary" id="save" disabled><span data-icon="check"></span><span>保存<span class="save-detail">到本机</span></span></button>
         <button type="button" class="outline" id="publish" aria-label="发布到 GitHub" title="发布公开内容和引用的附件"><span data-icon="upload"></span><span>发布<span>到 GitHub</span></span></button>
         <button type="button" class="icon" id="more" popovertarget="site-actions" aria-label="更多操作" title="更多操作" data-icon="more"></button>
         <div popover id="site-actions" role="group" aria-label="更多操作">
