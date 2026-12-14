@@ -556,7 +556,10 @@ function resourceCategoryPicker(select, button, categories, removal) {
             </div>
             <select id="upload-category" name="category"></select>
           </div>
-          <div id="upload-tags"></div>`}
+          <div id="upload-tags"></div>
+          <label class="pin-option"><input type="checkbox" name="asDraft">
+            ${t("Save as draft · private", "存入草稿箱，仅本机可见")}
+          </label>`}
         <button class="translation" type="button" aria-expanded="false" aria-controls="translation">
           ${post ? t("Chinese translation (optional)", "英文版（选填）") : t("More options", "更多选项")}
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
@@ -701,7 +704,7 @@ function resourceCategoryPicker(select, button, categories, removal) {
         if (!revision) return showError("restart_editor");
         const pair = key => ({ zh: data.get(key + "Zh").trim(), en: data.get(key + "En").trim() });
         const category = data.get("category");
-        const shared = { category, description: pair("description"),
+        const shared = { category, description: pair("description"), ...(data.has("asDraft") ? { status: "draft" } : {}),
           version: data.get("version").trim() || "v1.0", publishedOn: data.get("publishedOn"),
           versionNote: data.get("versionNote").trim(),
           keywords: data.get("keywords").trim(), pinned: data.has("pinned"), ...(tags.length ? { tags } : {}) };
@@ -746,7 +749,10 @@ function resourceCategoryPicker(select, button, categories, removal) {
       if (!result.ok) return showError(result.error);
       const target = post ? "#news/" + encodeURIComponent(result.id) : "#resources";
       history.replaceState(null, "", target);
-      try { sessionStorage.setItem("editor.saved", target); } catch {}
+      try {
+        sessionStorage.setItem("editor.saved", target);
+        sessionStorage.setItem("editor.draft", form.elements.asDraft?.checked ? "1" : "0");
+      } catch {}
       location.reload();
     };
     document.body.append(dialog);
@@ -765,8 +771,11 @@ function resourceCategoryPicker(select, button, categories, removal) {
       const notice = document.createElement("p");
       notice.className = "editor-notice";
       notice.role = "status";
-      notice.textContent = t("Saved locally. Publish the site to share this update.",
-        "已保存到本机项目。发布网站后即可分享。");
+      const asDraft = sessionStorage.getItem("editor.draft") === "1";
+      sessionStorage.removeItem("editor.draft");
+      notice.textContent = asDraft
+        ? t("Saved to Drafts. Open Resources in the editor to continue.", "已存入草稿箱。请在主页管理的「资源」中继续编辑。")
+        : t("Saved locally. Publish the site to share this update.", "已保存到本机项目。发布网站后即可分享。");
       document.querySelector("main").prepend(notice);
     }
   } catch {

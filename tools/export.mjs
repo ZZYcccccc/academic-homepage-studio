@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import zlib from "node:zlib";
-import { existing, fail, stringifyContent } from "./store.mjs";
+import { existing, fail, published, stringifyContent } from "./store.mjs";
 import ids from "../assets/resource-ids.js";
 import types from "../assets/resource-types.js";
 import { addSharePages } from "./share.mjs";
@@ -65,7 +65,7 @@ export function publicFiles(data, site = "") {
   const newsItems = hidden.has("news") ? [] : data.newsItems;
   const publications = hidden.has("research") ? [] : data.publications;
   const paperSearch = hidden.has("research") ? {} : data.paperSearch;
-  const resources = hidden.has("resources") ? [] : ids.ensure(data.resources.map(publicResource));
+  const resources = hidden.has("resources") ? [] : ids.ensure(data.resources.filter(published).map(publicResource));
   const archives = new Map();
   for (const entry of resources) {
     const visible = data.publicHistory instanceof Map ? data.publicHistory.get(entry.id) : undefined;
@@ -209,7 +209,7 @@ async function offlineNotes(files, data) {
   if (data.profile.settings?.hidden?.includes("resources")) return;
   const notes = Object.create(null);
   for (const item of data.resources) {
-    if (item.kind || types.describe(item).type !== "markdown") continue;
+    if (!published(item) || item.kind || types.describe(item).type !== "markdown") continue;
     const name = assetName(item.file);
     if (!name || !files.has(name)) continue;
     try {

@@ -28,6 +28,16 @@
   let previewLanguage = "zh";
   let previewStyle = "modern";
   let resourceOrder = "";
+  let resourceFilter = "all";
+  let resourceQuery = "";
+  const resourceStates = { published: "已发布", draft: "草稿", archived: "已归档" };
+  const statusOf = item => item.status ?? "published";
+  const isPublished = item => statusOf(item) === "published";
+  const inTrash = item => statusOf(item) === "trashed";
+  function selectResourceFilter(status) {
+    resourceFilter = status;
+    resourceQuery = "";
+  }
   let device = "desktop";
   let previewHTML = "";
   let previewTimer;
@@ -70,6 +80,7 @@
     folder: "M2 5h7l2 3h11v12H2z",
     pin: "M7 3h10m-8 0v6l-4 4v2h14v-2l-4-4V3M12 15v6",
     tag: "M3 3h9l10 10-9 9L3 12zM7 7l1 1",
+    search: "M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0M16 16l6 6",
     settings: "M3 6h4m4 0h10M3 18h10m4 0h4M7 6a2 2 0 1 1 4 0 2 2 0 1 1-4 0m6 12a2 2 0 1 1 4 0 2 2 0 1 1-4 0",
     external: "M14 4h6v6m0-6L9 15m0-11H4v16h16v-5",
     check: "m4 12 5 5L20 6", monitor: "M2 4h20v13H2zM12 17v4m-5 0h10",
@@ -121,7 +132,8 @@
     $("#panels").innerHTML = groups.map(([heading, keys]) => `
       <h3>${heading}</h3>${keys.map(key => {
         const [label, symbol] = panels[key];
-        const count = Array.isArray(draft[key]) ? draft[key].length : null;
+        const count = key === "resources" ? draft.resources.filter(item => !inTrash(item)).length
+          : Array.isArray(draft[key]) ? draft[key].length : null;
         return `<button type="button" data-panel="${key}" ${key === current ? 'aria-current="page"' : ""}>
           ${icon(symbol)}${label}${count == null ? "" : `<small>${count}</small>`}</button>`;
       }).join("")}`).join("");
@@ -194,10 +206,10 @@
   function localFileURL(key) {
     const upload = uploads.get(key);
     if (upload) return upload.url;
-    const base = location.origin + "/preview/";
+    const base = location.origin + "/";
     if (!URL.canParse(key, base)) return "";
     const url = new URL(key, base);
-    return url.origin === location.origin && url.pathname.startsWith("/preview/assets/") ? url.href : "";
+    return url.origin === location.origin && url.pathname.startsWith("/assets/") ? url.href : "";
   }
 
   function resourceFileField(path, item) {
@@ -450,7 +462,7 @@
         <div class="version-visibility">
           ${check(path + ".historyPublic", "向访客公开历史版本")}
           <p class="minor">保存修改时自动保留上一个版本，版本号相同也会保留。默认仅在本机管理页可见。</p>
-          <p class="minor">发布或导出后，访客可查看全部旧版正文、附件、外链和更新说明。关闭后需重新发布，已下载或缓存的副本无法收回。</p>
+          <p class="minor">发布或导出后，访客可查看此前在「已发布」状态下保存的旧版内容。草稿和归档期间保存的旧版本仅在本机可见。关闭后需重新发布，已下载或缓存的副本无法收回。</p>
         </div>
       </div>
     </details>`;
@@ -551,17 +563,11 @@
     };
   }
 
-  // Removed rows are kept outside the draft until a successful full save.
-  // Keep each row's position relative to its surviving neighbors, even after
-  // inserting another file or saving an article in the meantime.
-  const removedResources = () => deletions.flatMap(batch => batch.map(entry => entry.item));
+  // Keep hidden rows in the same resource array. Renaming or merging a
+  // category/tag must also update rows that are later restored from trash.
   const identity = item => item.id || item;
   function removeDraftCategory(key, destination) {
-    // Undoing a deletion must respect later category changes.
-    removeResourceCategory({
-      resourceCategories: draft.resourceCategories,
-      resources: [...draft.resources, ...removedResources()]
-    }, key, destination);
+    removeResourceCategory(draft, key, destination);
   }
 
   function expandedResources() {
@@ -575,62 +581,138 @@
     changed();
   }
 
+  function assignStatus(item, status) {
+    if (status === "published" && !saved.resources.find(row => row.id === item.id)?.status) delete item.status;
+    else item.status = status;
+  }
+
   function deleteResources(items) {
     if (!items.length) return;
+    // A placeholder or an invalid URL cannot survive a save in the trash.
+    for (const item of items) {
+      if (item.kind === "link" ? (item.url?.trim() ? !resourceTypes.webURL(item.url) : !title(item.title).trim())
+          : item.kind !== "text" && !item.file) {
+        return error("请先选择附件、填写有效链接，或在条目中取消未完成的添加。");
+      }
+    }
     $("#notice").hidden = true;
-    const selected = new Set(items);
     const opened = expandedResources();
-    const batch = [];
-    draft.resources = draft.resources.filter((item, index, rows) => {
-      if (!selected.has(item)) return true;
-      batch.push({ item, next: rows[index + 1] && identity(rows[index + 1]), open: opened.has(identity(item)) });
-      return false;
-    });
-    deletions.push(batch);
+    const trashedAt = new Date().toISOString();
+    deletions.push(items.map(item => ({ id: item.id, open: opened.has(identity(item)) })));
+    for (const item of items) {
+      item.previousStatus = statusOf(item);
+      item.status = "trashed";
+      item.trashedAt = trashedAt;
+      opened.delete(identity(item));
+    }
     renderResources(opened);
     $("[data-undo-delete]").focus({ preventScroll: true });
   }
 
-  function undoDelete() {
-    const batch = deletions.pop();
-    if (!batch) return;
-    const opened = expandedResources();
-    // Restore from the end so that the next row is already in place.
-    for (const { item, next, open } of batch.reverse()) {
-      const index = next === undefined ? -1 : draft.resources.findIndex(row => identity(row) === next);
-      draft.resources.splice(index < 0 ? draft.resources.length : index, 0, item);
-      if (open) opened.add(identity(item));
+  function forgetDeletion(items) {
+    const ids = new Set(items.map(item => item.id));
+    for (let i = deletions.length - 1; i >= 0; i--) {
+      deletions[i] = deletions[i].filter(entry => !ids.has(entry.id));
+      if (!deletions[i].length) deletions.splice(i, 1);
     }
-    renderResources(opened);
-    ($("[data-undo-delete]") || $("[data-batch-delete]")).focus({ preventScroll: true });
-    notice(`已恢复 ${batch.length} 份资源。`);
   }
 
-  function openBatch(deleting = false) {
+  function restoreResources(items, undo = false) {
+    if (!items.length) return;
+    const opened = expandedResources();
+    for (const item of items) {
+      assignStatus(item, item.previousStatus || "draft");
+      delete item.trashedAt;
+      delete item.previousStatus;
+      opened.delete(identity(item));
+    }
+    if (undo) for (const entry of deletions.at(-1)) if (entry.open) opened.add(entry.id);
+    forgetDeletion(items);
+    if (!undo || resourceFilter === "trashed") selectResourceFilter("all");
+    renderResources(opened);
+    const position = draft.resources.indexOf(items[0]);
+    const first = $(`[data-entry="resources.${position}"]:not([hidden]) > summary`);
+    (first || $("#admin-resource-search"))?.focus({ preventScroll: true });
+    notice(`已恢复 ${items.length} 份资源。${undo ? "" : "请保存到本机。"}`);
+  }
+
+  function undoDelete() {
+    const ids = new Set(deletions.at(-1)?.map(entry => entry.id));
+    restoreResources(draft.resources.filter(item => inTrash(item) && ids.has(item.id)), true);
+  }
+
+  function purgeResource(item) {
+    if (!inTrash(item) || !confirm(`彻底删除「${resourceName(item)}」？保存后无法从回收站恢复，已生成的备份将保留。`)) return;
+    const opened = expandedResources();
+    draft.resources.splice(draft.resources.indexOf(item), 1);
+    forgetDeletion([item]);
+    renderResources(opened);
+    notice("已移除资源。点击「保存到本机」确认彻底删除。");
+  }
+
+  function duplicateResource(item) {
+    const copy = structuredClone(item);
+    for (const key of ["createdAt", "updatedAt", "publishedOn", "versionNote", "history", "historyId",
+        "historyPublic", "previousStatus", "trashedAt", "pinned"]) delete copy[key];
+    copy.id = crypto.randomUUID();
+    copy.version = "v1.0";
+    copy.status = "draft";
+    copy.title = { ...copy.title };
+    if (!title(copy.title)) copy.title.zh = resourceName(item);
+    if (copy.title.zh) copy.title.zh += " 副本";
+    if (copy.title.en) copy.title.en += " (copy)";
+    if (copy.file?.startsWith("upload:")) {
+      const file = uploads.get(copy.file).file;
+      const total = [...attachmentKeys(draft)].reduce((sum, key) => sum + (uploads.get(key)?.file.size || 0), 0);
+      if (file.size + total > saveLimit) return error("请先保存待上传的附件，然后再复制这份资源。");
+      copy.file = stageUpload(file);
+    }
+    draft.resources.unshift(copy);
+    selectResourceFilter("draft");
+    renderResources(new Set([copy.id]));
+    $('[data-entry="resources.0"] summary').focus();
+    notice("已复制到草稿箱。副本有独立的分享链接，请保存到本机。");
+  }
+
+  function openBatch(action) {
+    const deleting = action === "delete";
+    const tagging = action === "tags";
+    const restoring = action === "restore";
+    const visible = [...document.querySelectorAll(".library-list > .entry:not([hidden])")];
+    if (!visible.length) return;
     const dialog = document.createElement("dialog");
-    dialog.id = deleting ? "batch-delete" : "batch-move";
+    dialog.id = "batch-" + action;
     dialog.className = "editor batch-dialog";
     dialog.setAttribute("aria-labelledby", "batch-title");
-    const heading = deleting ? "批量删除" : "批量移动";
+    const heading = { move: "批量修改分类", tags: "批量修改标签", delete: "批量删除", restore: "批量恢复" }[action];
+    const tags = Object.entries(draft.resourceTags).filter(([, label]) => title(label).trim());
     dialog.innerHTML = `<form>
       <h2 id="batch-title">${heading}</h2>
       <div class="bar" data-selection>
-        <label class="check"><input type="checkbox" data-select-all>全选</label>
+        <label class="check"><input type="checkbox" data-select-all>全选当前结果</label>
         <output class="minor"></output>
       </div>
-      <div class="batch-list">${draft.resources.map((item, i) => `
-        <label class="check"><input type="checkbox" value="${i}" data-batch-item>
-          <span>${summary("resources", item)}</span>
+      <div class="batch-list">${visible.map(row => `
+        <label class="check"><input type="checkbox" value="${row.dataset.entry.split(".")[1]}" data-batch-item>
+          <span>${summary("resources", get(row.dataset.entry))}</span>
         </label>`).join("")}
       </div>
-      ${deleting ? `<p data-impact hidden>保存前可以单独撤销这次删除。保存后，未被其他资料使用的本机附件会移入备份。分类和标签会保留。</p>` :
+      ${deleting ? `<p data-impact hidden>资源将移入回收站。保存后仍可恢复，重新发布后访客将无法查看这些资源。</p>`
+        : restoring ? "<p>将按移入回收站前的状态恢复，原有分享链接保持不变。</p>"
+        : tagging ? `<select name="tagAction" aria-label="标签操作">
+          <option value="add">添加标签</option><option value="remove" ${tags.length ? "" : "disabled"}>移除标签</option>
+        </select>
+        <div class="batch-tags">${tags.map(([key, label]) =>
+          `<label class="check"><input type="checkbox" data-batch-tag value="${escape(key)}">${escape(title(label))}</label>`).join("")}</div>
+        <label>新标签<input type="text" name="newTag" maxlength="64" placeholder="可选，输入新标签名称"></label>
+        <p class="minor">只调整选中资源上的标签，标签库和其他资源不受影响。</p>` :
         `<label>移至分类<select name="destination" required>
           <option value="">选择目标分类</option>${categoryOptions()}
         </select></label>`}
       <div class="editor-actions">
         ${deleting ? button(icon("back") + "返回", "data-batch-back hidden") : ""}
         ${button("取消", "data-cancel")}
-        <button type="submit" disabled>${deleting ? "下一步" : "移动"}</button>
+        <button type="submit" disabled>${deleting ? "下一步" : restoring ? "恢复" : tagging ? "应用" : "移动"}</button>
       </div>
     </form>`;
     const form = dialog.querySelector("form");
@@ -643,18 +725,27 @@
     let reviewing = false;
     let selectionScroll = 0;
     const selected = () => choices.filter(el => el.checked).map(el => draft.resources[el.value]);
+    const chosenTags = () => [...form.querySelectorAll("[data-batch-tag]:checked")].map(el => el.value);
+    const newTag = () => form.elements.newTag.value.trim().replace(/^#+/, "").trim();
     function update() {
       const items = selected();
       const key = form.elements.destination?.value;
       all.indeterminate = items.length > 0 && items.length < choices.length;
       all.checked = items.length === choices.length;
       form.querySelector("output").textContent = `已选 ${items.length} / ${choices.length} 份`;
-      submit.disabled = deleting ? !items.length : !key || !items.some(item => categoryKey(item.category) !== key);
+      submit.disabled = !items.length || (action === "move" && (!key || !items.some(item => categoryKey(item.category) !== key)));
+      if (tagging) {
+        const adding = form.elements.tagAction.value === "add";
+        form.elements.newTag.closest("label").hidden = !adding;
+        const ids = chosenTags();
+        submit.disabled = !items.length || (!(adding && newTag()) &&
+          !items.some(item => ids.some(id => adding !== !!item.tags?.includes(id))));
+      }
     }
     function review(active) {
       if (active) selectionScroll = list.scrollTop;
       reviewing = active;
-      form.querySelector("h2").textContent = active ? `删除这 ${selected().length} 份资源？` : heading;
+      form.querySelector("h2").textContent = active ? `将这 ${selected().length} 份资源移入回收站？` : heading;
       form.querySelector("[data-selection]").hidden = active;
       form.querySelector("[data-impact]").hidden = !active;
       back.hidden = !active;
@@ -665,9 +756,10 @@
       }
       dialog.toggleAttribute("data-review", active);
       list.scrollTop = active ? 0 : selectionScroll;
-      submit.textContent = active ? "确认删除" : "下一步";
+      submit.textContent = active ? "移入回收站" : "下一步";
       (active ? back : submit).focus({ preventScroll: true });
     }
+    if (tagging) form.elements.newTag.oninput = update;
     form.onchange = event => {
       if (event.target === all) for (const choice of choices) choice.checked = all.checked;
       update();
@@ -679,6 +771,36 @@
         if (!reviewing) return review(true);
         dialog.close();
         return deleteResources(selected());
+      }
+      if (restoring) {
+        dialog.close();
+        return restoreResources(selected());
+      }
+      if (tagging) {
+        const adding = form.elements.tagAction.value === "add";
+        const keys = new Set(chosenTags());
+        if (adding && newTag()) {
+          const label = { zh: newTag() };
+          const name = resourceTagNames(label)[0];
+          const match = tags.find(([, value]) => resourceTagNames(value).includes(name));
+          const id = match?.[0] || "tag-" + crypto.randomUUID();
+          if (!match) draft.resourceTags[id] = label;
+          keys.add(id);
+        }
+        let count = 0;
+        for (const item of selected()) {
+          const ids = new Set(item.tags);
+          const before = ids.size;
+          for (const key of keys) adding ? ids.add(key) : ids.delete(key);
+          if (ids.size === before) continue;
+          if (ids.size) item.tags = [...ids];
+          else delete item.tags;
+          count++;
+        }
+        dialog.close();
+        renderResources(expandedResources());
+        notice(count ? `已更新 ${count} 份资源的标签，请保存到本机。` : "所选资源已包含这些标签。");
+        return;
       }
       const key = form.elements.destination.value;
       if (!Object.hasOwn(draft.resourceCategories, key)) return;
@@ -726,7 +848,7 @@
       event.preventDefault();
       const target = form.elements.destination?.value;
       if (merge && (!target || target === key || !Object.hasOwn(tags, target))) return;
-      for (const row of [...rows, ...removedResources().filter(item => item.tags?.includes(key))]) {
+      for (const row of rows) {
         row.tags = [...new Set(row.tags.map(id => id === key ? target : id).filter(Boolean))];
         if (!row.tags.length) delete row.tags;
       }
@@ -836,7 +958,8 @@
 
   function resourceName(item) {
     return title(item.title) || item.filename || item.file?.split(/[?#]/)[0].split("/").pop()
-      || (item.kind === "link" ? resourceTypes.webURL(item.url)?.hostname || "外部链接" : "上传文件");
+      || (item.kind === "link" ? resourceTypes.webURL(item.url)?.hostname || "外部链接"
+        : item.kind === "text" ? title(item.text).trim().slice(0, 34) || "未命名文章" : "上传文件");
   }
 
   function entryName(type, item) {
@@ -864,7 +987,8 @@
         const format = item.kind === "text" ? (item.markdown ? "Markdown" : "纯文本")
           : item.kind === "link" ? "外部链接" : resourceTypes.describe(item).format;
         const updated = resourceTime(item.updatedAt);
-        return [name, [versionLabel(item), updated && "更新于 " + updated.slice(0, 16),
+        return [name, [resourceStates[inTrash(item) ? item.previousStatus : statusOf(item)], versionLabel(item),
+          inTrash(item) ? "删除于 " + resourceTime(item.trashedAt).slice(0, 16) : updated && "更新于 " + updated.slice(0, 16),
           category !== name && category, format !== name && format, domain !== name && domain,
           fileSize(item.bytes), tags.join(" ")].filter(Boolean).join(" · ")];
       }
@@ -910,6 +1034,18 @@
       const id = `${path}.${key}`;
       const reserved = categories && key === "other";
       const pendingFile = type === "resources" && !record.kind && !record.file;
+      if (type === "resources" && inTrash(record)) {
+        return `<details class="entry" data-entry="${escape(id)}">
+          <summary data-resource-key="${key}"><span class="resource-summary">${summary(type, record)}</span></summary>
+          <div class="entry-content stack">
+            <p class="minor">恢复后将回到「${resourceStates[record.previousStatus] || "草稿"}」，原有分享链接保持不变。</p>
+            <div class="bar">
+              ${button("彻底删除", "data-purge-resource", "danger")}
+              ${button(icon("undo") + "恢复资源", "data-restore-resource", "outline")}
+            </div>
+          </div>
+        </details>`;
+      }
       const move = (amount, label, iconName, disabled) => button(icon(iconName) + (type === "resources" ? `<span>${label}</span>` : ""),
         `data-move="${escape(id)}" data-by="${amount}" title="${label}" aria-label="${label}" ${disabled ? "disabled" : ""}`, "icon");
       const moves = move(-1, "上移", "up", i === 0) + move(1, "下移", "down", i === records.length - 1);
@@ -928,50 +1064,137 @@
           <span class="category-count">${counts.get(key) || 0} 份资源</span>
         </summary>` : `<summary>${summary(type, record)}</summary>`}
         <div class="entry-content stack">
+          ${type === "resources" ? `<div class="resource-state bar">
+            ${field(id + ".status", "资源状态", { values: Object.entries(resourceStates), fallback: "published" })}
+            <span class="minor">只有「已发布」的资源会随网站发布或导出。</span>
+          </div>` : ""}
           ${contents(id, type, record)}
           ${type === "resources" ? versionFields(id, record, savedIds.has(record.id)) : ""}
-          ${type === "resources" && record.id && !pendingFile && !draft.profile.settings.hidden.includes("resources")
+          ${type === "resources" && isPublished(record) && record.id && !pendingFile && !draft.profile.settings.hidden.includes("resources")
             ? `<div class="admin-share">${resourceShare.controls(i, "zh")}</div>` : ""}
           <div class="bar">
-            ${type === "resources" ? "" : `<div class="actions tight">${moves}</div>`}
+            ${type === "resources" ? (pendingFile ? "" : button(icon("copy") + "复制为草稿", "data-duplicate-resource", "outline"))
+              : `<div class="actions tight">${moves}</div>`}
             ${reserved ? '<span class="minor">默认分类</span>' : categories ? `<div class="actions">
               ${button("合并分类", `data-merge-category="${escape(key)}" aria-haspopup="dialog"`)}
               ${button("删除分类", `data-remove="${escape(id)}" aria-haspopup="dialog"`, "danger")}
             </div>` : tags ? `<div class="actions">
               ${records.length > 1 ? button("合并标签", `data-merge-tag="${escape(key)}" aria-haspopup="dialog"`) : ""}
               ${button("删除标签", `data-delete-tag="${escape(key)}" aria-haspopup="dialog"`, "danger")}
-            </div>` : button(pendingFile ? "取消上传" : type === "resources" ? "删除资源" : "删除", `data-remove="${escape(id)}"`, "danger")}
+            </div>` : button(pendingFile ? "取消上传" : type === "resources" ? "移入回收站" : "删除", `data-remove="${escape(id)}"`, "danger")}
           </div>
         </div>
       </details>`;
     }).join("");
   }
 
-  // Sorting changes the view only. Keep the original form paths and upload owners.
+  function resourceToolbar() {
+    const filters = { all: "全部", published: "已发布", draft: "草稿箱", archived: "已归档", trashed: "回收站" };
+    const counts = { all: 0, published: 0, draft: 0, archived: 0, trashed: 0 };
+    for (const item of draft.resources) {
+      counts[statusOf(item)]++;
+      if (!inTrash(item)) counts.all++;
+    }
+    return `<div class="resource-toolbar">
+      <div class="resource-states" role="group" aria-label="按资源状态筛选">
+        ${Object.entries(filters).map(([value, label]) => button(`${label}<small>${counts[value]}</small>`,
+          `data-resource-filter="${value}" aria-pressed="${resourceFilter === value}"`)).join("")}
+      </div>
+      <div class="resource-toolbar-row">
+        <label class="resource-search">${icon("search")}
+          <input id="admin-resource-search" type="search" value="${escape(resourceQuery)}" aria-label="搜索资源"
+            placeholder="搜索名称、正文、分类或标签" autocomplete="off">
+        </label>
+        <select id="admin-resource-order" aria-label="资源排序">
+          <option value="">手动排序</option>
+          <option value="updatedAt-desc">最近更新</option>
+          <option value="updatedAt-asc">最早更新</option>
+          <option value="createdAt-desc">最近创建</option>
+          <option value="createdAt-asc">最早创建</option>
+          <option value="name-asc">名称升序</option>
+          <option value="name-desc">名称降序</option>
+          <option value="size-desc">文件从大到小</option>
+          <option value="size-asc">文件从小到大</option>
+        </select>
+        <div class="batch-actions">${resourceFilter === "trashed"
+          ? button(icon("undo") + "批量恢复", 'data-batch-restore aria-haspopup="dialog"') :
+          button(icon("folder") + "批量分类", 'data-batch-move aria-haspopup="dialog"') +
+          button(icon("tag") + "批量标签", 'data-batch-tags aria-haspopup="dialog"') +
+          button(icon("trash") + "批量删除", 'data-batch-delete aria-haspopup="dialog"', "danger")}
+        </div>
+      </div>
+      <div class="search-feedback" hidden>
+        <span role="status"></span>${button("清空搜索", "data-clear-resource-query")}
+      </div>
+    </div>`;
+  }
+
+  const searchKey = value => value.normalize("NFKC").toLowerCase();
+  function resourceMatches(item, words) {
+    if (resourceFilter === "all" ? inTrash(item) : statusOf(item) !== resourceFilter) return false;
+    if (!words.length) return true;
+    const labels = [item.title, item.description, item.text, draft.resourceCategories[categoryKey(item.category)],
+      ...(item.tags || []).map(id => draft.resourceTags[id])];
+    const text = searchKey([...labels.flatMap(pair => [pair?.zh, pair?.en]),
+      ...(item.tags || []).flatMap(id => resourceTagNames(draft.resourceTags[id]).map(name => "#" + name)),
+      item.id, item.url, item.filename, item.file, item.keywords, item.versionNote,
+      resourceTypes.describe(item).type, ...entryName("resources", item)].join(" "));
+    return words.every(word => text.includes(word));
+  }
+
+  // Moving the original nodes keeps open fields and file controls intact.
   function bindResourceOrder() {
     const select = $("#admin-resource-order");
     if (!select) return;
+    const input = $("#admin-resource-search");
     const list = $(".library-list");
-    const original = [...list.children].map(node => ({ node, item: get(node.dataset.entry) }));
+    const original = [...list.querySelectorAll(".entry")].map(node => ({ node, item: get(node.dataset.entry) }));
     select.value = resourceOrder;
     const apply = () => {
       resourceOrder = select.value;
+      resourceQuery = input.value;
+      const words = searchKey(resourceQuery).split(/\s+/).filter(Boolean);
       const manual = original.map(({ node, item }) => ({ node, item, name: resourceName(item) }))
         .sort((a, b) => Number(!!b.item.pinned) - Number(!!a.item.pinned));
       const rows = resourceTypes.sortRows(manual, resourceOrder, "zh");
-      rows.forEach(({ node, item }, i) => {
-        const sameGroup = next => !resourceOrder && next && !!item.pinned === !!next.item.pinned;
-        const up = sameGroup(rows[i - 1]);
-        const down = sameGroup(rows[i + 1]);
+      const shown = [];
+      for (const row of rows) {
+        const { node, item } = row;
+        node.hidden = !resourceMatches(item, words);
+        if (node.hidden) continue;
+        if (list.children[shown.length] !== node) list.insertBefore(node, list.children[shown.length]);
+        shown.push(row);
+      }
+      shown.forEach(({ node, item }, i) => {
+        if (inTrash(item)) return;
+        const sameGroup = next => !resourceOrder && resourceFilter === "all" && !words.length &&
+          next && !!item.pinned === !!next.item.pinned;
+        const up = sameGroup(shown[i - 1]);
+        const down = sameGroup(shown[i + 1]);
         const header = node.querySelector("summary");
         header.draggable = !!(up || down);
         header.querySelector(".drag-grip").hidden = header.querySelector(".resource-moves").hidden = !header.draggable;
         header.querySelector('[data-by="-1"]').disabled = !up;
         header.querySelector('[data-by="1"]').disabled = !down;
-        if (list.children[i] !== node) list.insertBefore(node, list.children[i]);
       });
+      const feedback = $(".search-feedback");
+      feedback.hidden = !resourceQuery;
+      feedback.querySelector("[role=status]").textContent = `匹配 ${shown.length} 份资源`;
+      for (const button of document.querySelectorAll(".batch-actions button")) button.disabled = !shown.length;
+      const empty = $(".library-list .empty");
+      empty.hidden = !!shown.length;
+      empty.textContent = words.length ? "没有匹配的资源，请更换关键词或切换状态。"
+        : resourceFilter === "trashed" ? "回收站是空的。"
+        : resourceFilter === "draft" ? "草稿箱是空的。在这里添加的资源默认存为草稿。"
+        : resourceFilter === "archived" ? "还没有归档的资源。"
+        : "还没有资源，点击「添加资源」开始。";
     };
-    select.onchange = apply;
+    input.oninput = select.onchange = apply;
+    $("[data-clear-resource-query]").onclick = () => {
+      input.value = "";
+      apply();
+      input.focus();
+    };
     apply();
     bindSorting(list);
   }
@@ -992,40 +1215,27 @@
       default: body = entries(current);
     }
     const disabled = draft.profile.settings.hidden.includes(route);
-    const actions = current === "resources" ? `<div class="actions">${button("管理分类", "data-categories")}${button("管理标签", "data-tags")}${resourceMenu()}</div>`
+    const actions = current === "resources" ? `<div class="actions library-actions">${button("管理分类", "data-categories")}${button("管理标签", "data-tags")}
+        ${button("资源工具", 'data-library-tools aria-haspopup="dialog"')}${resourceMenu()}</div>`
       : current === "resourceCategories" ? `<div class="actions">${add(current, noun)}
         ${button("合并分类", 'data-merge-category aria-haspopup="dialog"', "outline")}
         ${button("删除分类", 'data-delete-category aria-haspopup="dialog"', "outline danger")}</div>`
       : noun ? add(current, noun) : "";
     const library = route === "resources";
     $("#work").classList.toggle("library", library);
-    const bulk = current === "resources" && draft.resources.length
-      ? `<div class="batch-actions">
-          <select id="admin-resource-order" aria-label="资源排序">
-            <option value="">手动排序</option>
-            <option value="updatedAt-desc">最近更新</option>
-            <option value="updatedAt-asc">最早更新</option>
-            <option value="createdAt-desc">最近创建</option>
-            <option value="createdAt-asc">最早创建</option>
-            <option value="name-asc">名称升序</option>
-            <option value="name-desc">名称降序</option>
-            <option value="size-desc">文件从大到小</option>
-            <option value="size-asc">文件从小到大</option>
-          </select>
-          ${button(icon("folder") + "批量移动", 'data-batch-move aria-haspopup="dialog"')}
-          ${button(icon("trash") + "批量删除", 'data-batch-delete aria-haspopup="dialog"', "danger")}
-        </div>` : "";
+    const controls = current === "resources" && draft.resources.length ? resourceToolbar() : "";
     const undo = current === "resources" && deletions.length ? `
       <div class="delete-pending">
-        <span role="status">已从草稿移除 ${deletions.at(-1).length} 份资源。保存前可撤销。</span>
+        <span role="status">已将 ${deletions.at(-1).length} 份资源移入回收站。</span>
         ${button(icon("undo") + "撤销删除", "data-undo-delete")}
       </div>` : "";
-    const hint = current === "resources" && draft.resources.length > 1
-      ? "可置顶多份资源。手动排序时，在置顶或普通资源组内拖动或用箭头移位。" : intro;
+    const hint = current === "resources"
+      ? resourceFilter === "trashed" ? "回收站中的资源只保存在本机，可恢复到原状态。"
+        : "草稿和归档仅在本机保留。网站上的内容需重新发布才会更新。" : intro;
     $("#panel").innerHTML = `<div class="head"><h1>${name}</h1>${actions}</div>
-      <div class="intro bar"><p>${hint}${disabled ? " 此栏目已隐藏，可在网站设置中开启。" : ""}</p>${bulk}</div>${undo}
+      <div class="intro bar"><p>${hint}${disabled ? " 此栏目已隐藏，可在网站设置中开启。" : ""}</p></div>${controls}${undo}
       ${current === "resourceCategories" ? categoryIconOptions() : ""}
-      ${library ? `<div class="library-list">${body}</div>` : body}`;
+      ${library ? `<div class="library-list">${body}${controls ? '<p class="empty" hidden></p>' : ""}</div>` : body}`;
     if (current === "resources") bindResourceOrder();
     for (const el of document.querySelectorAll("[data-entry]")) el.open = open.includes(el.dataset.entry);
     for (const el of document.querySelectorAll(".resource-versions")) {
@@ -1049,7 +1259,8 @@
   const openEntries = () => Array.from(document.querySelectorAll(".entry[open]"), el => el.dataset.entry);
 
   function canMoveResource(from, to) {
-    return !resourceOrder && to && from !== to && !!get(from.dataset.entry).pinned === !!get(to.dataset.entry).pinned;
+    return !resourceOrder && resourceFilter === "all" && !resourceQuery.trim() &&
+      to?.dataset.entry && !to.hidden && from !== to && !!get(from.dataset.entry).pinned === !!get(to.dataset.entry).pinned;
   }
 
   function moveResource(from, to, by) {
@@ -1131,7 +1342,12 @@
         draft[type] = { [key]: pair(), ...draft[type] };
         focus = path + "." + key;
       } else {
-        get(path).unshift(newItem(newType || type));
+        const added = newItem(newType || type);
+        if (type === "resources") {
+          if (resourceFilter === "draft") added.status = "draft";
+          selectResourceFilter(added.status || "all");
+        }
+        get(path).unshift(added);
         focus = path + ".0";
       }
     } else {
@@ -1140,11 +1356,16 @@
       const items = get(list);
       const isArray = Array.isArray(items);
       if (action === "remove") {
-        const message = list === "resources" ? "删除这份资源？保存后，未被引用的旧文件将转入本机备份。"
-          : "从草稿中删除这条记录及其下属内容？";
-        const pendingFile = list === "resources" && !items[key].kind && !items[key].file;
-        if (!pendingFile && !confirm(message)) return;
-        if (list === "resources") return deleteResources([items[key]]);
+        if (list === "resources") {
+          const item = items[key];
+          const incompleteLink = item.kind === "link" && !(item.url?.trim() ? resourceTypes.webURL(item.url) : title(item.title).trim());
+          if (incompleteLink && !saved.resources.some(row => row.id === item.id)) {
+            if (!confirm("取消添加这份未完成的链接？")) return;
+          } else if (item.file || item.kind) {
+            if (!confirm("将这份资源移入回收站？保存后仍可恢复，重新发布后访客将无法查看。")) return;
+            return deleteResources([item]);
+          }
+        } else if (!confirm("从草稿中删除这条记录及其下属内容？")) return;
         items.splice(Number(key), 1);
         focus = list;
       } else {
@@ -1161,7 +1382,7 @@
     renderPanel(action === "drag" ? openEntries() : ancestors);
     const selected = $(`[data-entry="${CSS.escape(focus)}"]`);
     selected?.scrollIntoView({ block: "nearest" });
-    if (action === "add") selected?.querySelector("input,textarea,select")?.focus();
+    if (action === "add") selected?.querySelector('input,textarea,select:not([name$=".status"])')?.focus();
     changed();
   }
 
@@ -1319,7 +1540,6 @@
   function changed() {
     if (uploads.size) {
       const active = attachmentKeys(draft);
-      for (const item of removedResources()) if (item.file) active.add(item.file);
       for (const [key, upload] of uploads) {
         if (active.has(key)) continue;
         releaseUpload(upload);
@@ -1354,12 +1574,13 @@
     if (!previewHTML) return;
     const { settings } = draft.profile;
     let route = panels[current][4] || "home";
-    const opened = $(".entry[open]")?.dataset.entry;
+    const opened = $(".entry[open]:not([hidden])")?.dataset.entry;
     const entry = opened && get(opened);
     if (current === "newsItems" && entry?.id) route = "news/" + encodeURIComponent(entry.id);
-    if (current === "resources" && entry?.kind === "text") route = "resources/" + encodeURIComponent(entry.id);
+    if (current === "resources" && entry?.kind === "text" && isPublished(entry)) route = "resources/" + encodeURIComponent(entry.id);
     const config = { route, language: previewLanguage, theme: settings.theme, style: previewStyle };
-    const data = JSON.stringify(draft, (_, value) => uploads.get(value)?.url || value).replaceAll("<", "\\u003c");
+    const preview = { ...draft, resources: draft.resources.filter(isPublished) };
+    const data = JSON.stringify(preview, (_, value) => uploads.get(value)?.url || value).replaceAll("<", "\\u003c");
     const source = `<script>
       window.__homepagePreview = ${JSON.stringify(config).replaceAll("<", "\\u003c")};
       const {${Object.keys(initial).join(",")}} = ${data};
@@ -1419,6 +1640,49 @@
 
   const saveLimit = 160 * 1024 * 1024;
 
+  function openLibraryTools() {
+    showLibraryTools({
+      data: draft, saved, nameOf: resourceName,
+      async readFile(item) {
+        const file = uploads.get(item.file)?.file;
+        if (file) return new Uint8Array(await file.arrayBuffer());
+        const url = localFileURL(item.file);
+        if (!url) throw Error("无法读取这份本机附件。");
+        const response = await fetch(url, { redirect: "error" });
+        if (!response.ok) throw Error("无法读取这份本机附件。");
+        return new Uint8Array(await response.arrayBuffer());
+      },
+      async check(id) {
+        const form = new FormData();
+        form.set("revision", revision);
+        form.set("id", id);
+        const result = await postEditor("/api/check-link", form);
+        if (!result.ok) throw Error(messages[result.error] || "检查失败，请稍后重试。");
+        return result.result;
+      },
+      reveal(item) {
+        selectResourceFilter("all");
+        const path = "resources." + draft.resources.indexOf(item);
+        renderPanel([path]);
+        const header = $(`[data-entry="${path}"] > summary`);
+        header?.focus({ preventScroll: true });
+        header?.scrollIntoView({ block: "start" });
+      },
+      importRows({ resources, files, resourceCategories, resourceTags }) {
+        const total = [...uploads.values(), ...files.values()].reduce((n, entry) => n + (entry.file || entry).size, 0);
+        if (total > saveLimit) throw Error("请先保存待上传的附件，再导入资料。");
+        const keys = new Map([...files].map(([key, file]) => [key, stageUpload(file)]));
+        for (const item of resources) if (item.file) item.file = keys.get(item.file);
+        draft.resourceCategories = resourceCategories;
+        draft.resourceTags = resourceTags;
+        draft.resources.unshift(...resources);
+        selectResourceFilter("draft");
+        renderResources(new Set());
+        notice(`已导入 ${resources.length} 份草稿。确认后点「保存到本机」，也可撤销修改。`);
+      }
+    });
+  }
+
   function stageUpload(file, avatar = false) {
     const key = "upload:" + crypto.randomUUID();
     const url = URL.createObjectURL(avatar ? file : new Blob([file], { type: "application/octet-stream" }));
@@ -1474,6 +1738,7 @@
         const extra = files.slice(1).map(next => {
           const row = newItem("resources");
           row.category = record.category || "other";
+          if (record.status) row.status = record.status;
           if (record.tags?.length) row.tags = [...record.tags];
           attachResource(row, next);
           return row;
@@ -1531,6 +1796,15 @@
     if (!input.name || input.type === "file") return;
     const path = input.name;
     const text = input.value;
+    if (path.startsWith("resources.") && path.endsWith(".status")) {
+      const entry = input.closest("[data-entry]");
+      const item = get(entry.dataset.entry);
+      assignStatus(item, text);
+      if (resourceFilter !== "all" || resourceQuery) selectResourceFilter(text);
+      renderResources(expandedResources());
+      document.getElementsByName(path)[0]?.focus({ preventScroll: true });
+      return;
+    }
     if (path.startsWith("resourceCategories.") && path.endsWith(".icon")) {
       const category = get(path.slice(0, -5));
       if (text.trim()) category.icon = text.trim();
@@ -1611,6 +1885,16 @@
     const target = event.target.closest("button");
     if (!target || operation) return;
     const { add, remove, move, by, clear } = target.dataset;
+    if (target.hasAttribute("data-library-tools")) return openLibraryTools();
+    if (target.dataset.resourceFilter) {
+      resourceFilter = target.dataset.resourceFilter;
+      renderPanel(openEntries());
+      $(`[data-resource-filter="${resourceFilter}"]`).focus({ preventScroll: true });
+      return;
+    }
+    if (target.hasAttribute("data-duplicate-resource")) return duplicateResource(get(target.closest("[data-entry]").dataset.entry));
+    if (target.hasAttribute("data-restore-resource")) return restoreResources([get(target.closest("[data-entry]").dataset.entry)]);
+    if (target.hasAttribute("data-purge-resource")) return purgeResource(get(target.closest("[data-entry]").dataset.entry));
     if (target.hasAttribute("data-pin")) {
       event.preventDefault();
       target.closest(".entry").querySelector('[name$=".pinned"]').click();
@@ -1646,8 +1930,9 @@
         language: "zh"
       });
     }
-    if (target.hasAttribute("data-batch-move")) return openBatch();
-    if (target.hasAttribute("data-batch-delete")) return openBatch(true);
+    for (const action of ["move", "tags", "delete", "restore"]) {
+      if (target.hasAttribute("data-batch-" + action)) return openBatch(action);
+    }
     if (target.hasAttribute("data-undo-delete")) return undoDelete();
     if (target.hasAttribute("data-tags")) return showPanel("resourceTags");
     if (target.dataset.mergeTag || target.dataset.deleteTag) {
@@ -1741,8 +2026,11 @@
     function invalid(path, message) {
       const [root, key] = path.split(".");
       const panel = root === "profile" && ["bio", "settings"].includes(key) ? key : root;
+      if (panel === "resources") selectResourceFilter(inTrash(draft.resources[key]) ? "trashed" : "all");
       showPanel(panel);
-      const input = document.getElementsByName(path)[0] || document.getElementsByName(path + ".zh")[0];
+      if (panel === "resources") renderPanel(openEntries());
+      const input = document.getElementsByName(path)[0] || document.getElementsByName(path + ".zh")[0]
+        || (panel === "resources" && $(`[data-entry="resources.${key}"] [data-write-edit]`));
       if (input) {
         for (let parent = input.closest("details"); parent; parent = parent.parentElement.closest("details")) parent.open = true;
         input.focus();
@@ -1822,13 +2110,19 @@
         }
       }
       if (resource.kind === "link") {
-        if (!resourceTypes.webURL(resource.url)) return invalid(`resources.${i}.url`, "请填写有效的 http:// 或 https:// 网址。");
-        if (!any(resource.title)) return invalid(`resources.${i}.title`, "请至少填写一种语言的链接标题。");
-        resource.url = resource.url.trim();
+        resource.url = resource.url?.trim() || "";
+        if ((isPublished(resource) || resource.url) && !resourceTypes.webURL(resource.url)) {
+          return invalid(`resources.${i}.url`, "请填写有效的 http:// 或 https:// 网址。");
+        }
+        if ((isPublished(resource) || !resource.url) && !any(resource.title)) {
+          return invalid(`resources.${i}.title`, "请至少填写一种语言的链接标题。");
+        }
         continue;
       }
       if (resource.kind === "text") {
-        if (!any(resource.title) || !any(resource.text)) return invalid(`resources.${i}.title`, "请打开纯文本，填写标题和正文。");
+        if (isPublished(resource) ? !any(resource.title) || !any(resource.text) : !any(resource.title) && !any(resource.text)) {
+          return invalid(`resources.${i}.title`, "请打开文字编辑器，补充标题和正文后发布，或保留为草稿。");
+        }
         continue;
       }
       if (!resource.file) return invalid(`resources.${i}.file`, "请选择资源文件。");
@@ -1864,6 +2158,7 @@
     const categories = { ...draft.resourceCategories };
     openTextWriter({
       item,
+      defaultStatus: resourceFilter === "draft" ? "draft" : "published",
       categories,
       tags: structuredClone(draft.resourceTags),
       removal: {
@@ -1924,6 +2219,7 @@
         draft.resources = merge(draft.resources, structuredClone(saved.resources.find(row => row.id === entry.id)));
         previewLanguage = lang;
         const index = draft.resources.findIndex(row => row.id === entry.id);
+        if (!item || resourceFilter !== "all" || resourceQuery) selectResourceFilter(isPublished(entry) ? "all" : statusOf(entry));
         renderPanel(["resources." + index]);
         updateStatus();
         showPreview();
@@ -1950,7 +2246,6 @@
       return result;
     }
     draft.resources = draft.resources.map(sync);
-    for (const batch of deletions) for (const entry of batch) entry.item = sync(entry.item);
   }
 
   async function save() {

@@ -16,6 +16,9 @@ const scripts = {
   "content/resources.js": ["resourceCategories", "resourceTags", "resources"]
 };
 const keys = Object.values(scripts).flat();
+const libraryFile = ".homepage-library/entries.json";
+const resourceFile = "content/resources.js";
+export const published = row => row.status === undefined || row.status === "published";
 const versions = createVersions({ root, existing, folder, maxFile, fail });
 
 export function fail(status, code) {
@@ -37,7 +40,41 @@ function folder(name) {
 }
 
 function snapshot() {
-  return Object.fromEntries(Object.keys(scripts).map(file => [file, readFileSync(existing(file), "utf8")]));
+  const files = Object.fromEntries(Object.keys(scripts).map(file => [file, readFileSync(existing(file), "utf8")]));
+  if (existsSync(join(root, libraryFile))) files[libraryFile] = readFileSync(existing(libraryFile), "utf8");
+  return files;
+}
+
+// Keep non-public rows in a local sidecar. Their positions are relative to
+// the full editor list, so restoring visibility preserves the manual order.
+function privateEntries(files) {
+  if (files[libraryFile] === undefined) return [];
+  const entries = parse(files[libraryFile]);
+  requireData(Array.isArray(entries) && entries.every((entry, i) =>
+    record(entry) && Number.isSafeInteger(entry.index) && entry.index >= 0 &&
+    (!i || entries[i - 1].index < entry.index) && record(entry.item) &&
+    ["draft", "archived", "trashed"].includes(entry.item.status)));
+  return entries;
+}
+
+export function editorResources(files = snapshot()) {
+  const source = files[resourceFile];
+  const entries = privateEntries(files);
+  if (!entries.length) return source;
+  const resources = savedResources(source);
+  // Do not overwrite a hand-edited array that no longer parses as JSON.
+  if (!resources.length && !/^const[ \t]+resources\s*=\s*\[\s*\]\s*;/m.test(source)) fail(409, "conflict");
+  for (const { index, item } of entries) resources.splice(index, 0, item);
+  return render(resourceFile, source, { resources }, new Set(["resources"]));
+}
+
+export function savedLink(form) {
+  const files = snapshot();
+  if (form.get("revision") !== revision(files)) fail(409, "conflict");
+  const row = savedResources(editorResources(files)).find(item => item.id === form.get("id"));
+  if (row?.kind !== "link" || row.status === "trashed" || !row.url) fail(400, "invalid_url");
+  resourceLink(row.url);
+  return row.url;
 }
 
 export function revision(files = snapshot()) {
@@ -174,6 +211,14 @@ function validate(data) {
   const resourcePaths = new Set();
   for (const item of resources) {
     versions.validate(item);
+    requireData(item.status === undefined || ["published", "draft", "archived", "trashed"].includes(item.status));
+    if (item.status === "trashed") {
+      requireData(["published", "draft", "archived"].includes(item.previousStatus) &&
+        string(item.trashedAt) && Number.isFinite(Date.parse(item.trashedAt)));
+    } else {
+      delete item.previousStatus;
+      delete item.trashedAt;
+    }
     requireData(item.tags === undefined || (strings(item.tags) && new Set(item.tags).size === item.tags.length
       && item.tags.every(id => Object.hasOwn(resourceTags, id))));
     requireData((item.description === undefined || pair(item.description))
@@ -185,14 +230,16 @@ function validate(data) {
       resourcePaths.add(resourceIds.path(item.id));
     }
     if (item.kind === "text") {
-      requireData(filledPair(item.title) && filledPair(item.text) && item.file === undefined && item.url === undefined
+      requireData(pair(item.title) && pair(item.text) &&
+        (published(item) ? filledPair(item.title) && filledPair(item.text) : filledPair(item.title) || filledPair(item.text))
+        && item.file === undefined && item.url === undefined
         && (item.markdown === undefined || typeof item.markdown === "boolean"));
       continue;
     }
     requireData(item.markdown === undefined && item.text === undefined);
     if (item.kind === "link") {
-      requireData(filledPair(item.title) && item.file === undefined);
-      resourceLink(item.url);
+      requireData(pair(item.title) && (filledPair(item.title) || (!published(item) && item.url)) && item.file === undefined);
+      if (published(item) || item.url !== "") resourceLink(item.url);
       continue;
     }
     requireData(fileResource(item) && pair(item.title) && string(item.file) && item.file
@@ -242,7 +289,8 @@ export function checkedExport(form) {
   validate(data);
   // Sharing history requires explicit consent in the saved project, even if
   // the client submits its own history or tries to opt in at export time.
-  const rows = new Map(savedResources(files["content/resources.js"]).map(row => [row.id, row]));
+  const rows = new Map(savedResources(editorResources(files)).map(row => [row.id, row]));
+  data.resources = data.resources.filter(item => published(item) && (!rows.has(item.id) || published(rows.get(item.id))));
   data.publicHistory = new Map();
   for (const item of data.resources) {
     const saved = rows.get(item.id);
@@ -263,7 +311,7 @@ export function versionHistory(form) {
   const before = snapshot();
   if (form.get("revision") !== revision(before)) fail(409, "conflict");
   const id = form.get("id");
-  if (!savedResources(before["content/resources.js"]).some(item => item.id === id)) fail(404, "missing_history");
+  if (!savedResources(editorResources(before)).some(item => item.id === id)) fail(404, "missing_history");
   return { history: versions.list(id) };
 }
 
@@ -273,11 +321,13 @@ export function restoreVersion(form) {
   const data = parse(form.get("data"));
   validate(data);
   const id = form.get("id");
-  data.resources = savedResources(before["content/resources.js"]);
+  data.resources = savedResources(editorResources(before));
   const index = data.resources.findIndex(row => row.id === id);
   if (index < 0) fail(404, "missing_history");
   const current = data.resources[index];
   const { item, attachment } = versions.restore(id, form.get("historyId"));
+  if (current.status === "trashed") fail(409, "conflict");
+  if (current.status) item.status = current.status;
   if (current.historyPublic === true) item.historyPublic = true;
   if (item.category && !Object.hasOwn(data.resourceCategories, item.category)) item.category = "other";
   if (item.tags) item.tags = item.tags.filter(key => Object.hasOwn(data.resourceTags || {}, key));
@@ -295,8 +345,10 @@ export function restoreVersion(form) {
 }
 
 export function previewHistory() {
-  const source = readFileSync(existing("content/resources.js"), "utf8");
-  const rows = savedResources(source);
+  let source = readFileSync(existing(resourceFile), "utf8");
+  const all = savedResources(source);
+  const rows = all.filter(published);
+  if (rows.length !== all.length) source = render(resourceFile, source, { resources: rows }, new Set(["resources"]));
   const downloads = new Map();
   const history = [];
   for (const row of rows) {
@@ -511,9 +563,46 @@ export function atomicWrite(file, contents) {
   }
 }
 
+// Managed attachments used only by private rows move out of the public tree.
+// A file referenced by a public copy, publication or course stays available.
+const managedResource = name => /^assets\/resources\/[^./\\%?#:*"<>|\p{Cc}][^/\\%?#:*"<>|\p{Cc}]*$/u.test(name);
+const vault = name => ".homepage-library/files/" + basename(name);
+export function editorAttachment(name) {
+  if (managedResource(name) && existsSync(join(root, vault(name)))) return existing(vault(name));
+  return existing(name);
+}
+
+function arrangeAttachments(before, after, destination, undo) {
+  const files = snapshot => new Set(privateEntries(snapshot).map(({ item }) => item.file).filter(managedResource));
+  const previous = files(before);
+  const next = files(after);
+  if (!previous.size && !next.size) return;
+  const publicText = referenceText(Object.keys(scripts).map(key => after[key]).join("\n"));
+  folder(".homepage-library");
+  folder(".homepage-library/files");
+  for (const file of new Set([...previous, ...next])) {
+    const hidden = vault(file);
+    const visible = publicText.includes(referenceText(file));
+    const wasPrivate = existsSync(join(root, hidden));
+    const keepPrivate = next.has(file) && !visible;
+    if (wasPrivate === keepPrivate) continue;
+    const from = wasPrivate ? hidden : file;
+    const to = keepPrivate ? hidden : file;
+    const retiring = !visible && !keepPrivate;
+    if (!existsSync(join(root, from))) fail(400, "missing_asset");
+    const source = existing(from);
+    if (!statSync(source).isFile()) fail(400, "invalid_file");
+    const target = retiring ? join(destination, hidden) : join(folder(dirname(to)), basename(to));
+    if (retiring) mkdirSync(dirname(target), { recursive: true });
+    if (existsSync(target)) fail(409, "conflict");
+    renameSync(source, target);
+    undo.push(() => renameSync(target, source));
+  }
+}
+
 // No await between version check and commit. A second tab or quick save cannot interleave.
 function commit(before, after, uploads, previous) {
-  const changedFiles = Object.keys(scripts).filter(file => before[file] !== after[file]);
+  const changedFiles = Object.keys(after).filter(file => before[file] !== after[file]);
   if (!changedFiles.length && !uploads.length) return;
   const destination = join(folder(".homepage-backups"), new Date().toISOString().replaceAll(":", "-")
     + "-" + randomUUID().slice(0, 8));
@@ -522,6 +611,7 @@ function commit(before, after, uploads, previous) {
   try {
     versions.archive(previous, undo);
     for (const file of changedFiles) {
+      if (before[file] === undefined) continue;
       const path = join(destination, file);
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, before[file], { flag: "wx" });
@@ -540,9 +630,16 @@ function commit(before, after, uploads, previous) {
       undo.push(() => unlinkSync(output));
     }
     for (const file of changedFiles) {
+      if (file === libraryFile && before[file] === undefined) {
+        const path = join(folder(".homepage-library"), "entries.json");
+        writeNew(path, after[file]);
+        undo.push(() => unlinkSync(path));
+        continue;
+      }
       atomicWrite(file, after[file]);
       undo.push(() => atomicWrite(file, before[file]));
     }
+    arrangeAttachments(before, after, destination, undo);
     for (const file of retired(before, after)) {
       // Keep uncertain replacement targets untouched. Only an exclusively
       // owned attachment with a format change should move out of the site.
@@ -581,10 +678,15 @@ export async function saveProject(form, restoreId) {
   if (form.get("revision") !== revision(before)) fail(409, "conflict");
   retainResourceURLs(before, data, uploads);
   const previous = changed.has("resources")
-    ? versions.changes(before["content/resources.js"], data.resources, uploads, restoreId) : [];
+    ? versions.changes(editorResources(before), data.resources, uploads, restoreId) : [];
   const after = { ...before };
+  const visible = { ...data, resources: data.resources.filter(published) };
   for (const [file, names] of Object.entries(scripts)) {
-    if (names.some(key => changed.has(key))) after[file] = render(file, before[file], data, changed);
+    if (names.some(key => changed.has(key))) after[file] = render(file, before[file], visible, changed);
+  }
+  if (changed.has("resources")) {
+    const entries = data.resources.flatMap((item, index) => published(item) ? [] : [{ index, item }]);
+    if (entries.length || before[libraryFile]) after[libraryFile] = stringifyContent(entries);
   }
   commit(before, after, uploads, previous);
   return { revision: revision(after), data };

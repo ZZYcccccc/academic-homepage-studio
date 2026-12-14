@@ -1,5 +1,5 @@
 // Only loaded by the local editor. A draft is never part of the site until explicitly saved.
-function openTextWriter({ item, categories, tags, removal, project, onSave, onDraft }) {
+function openTextWriter({ item, categories, tags, removal, project, onSave, onDraft, defaultStatus = "published" }) {
   if (document.querySelector("#writer")) return;
   const dialog = document.createElement("dialog");
   dialog.id = "writer";
@@ -69,6 +69,11 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
         <div id="write-tags"></div>
         <label>关键词<input id="write-keys" type="text" autocomplete="off" placeholder="例如 Python、统计学"></label>
         <label><span id="write-desc-label">摘要</span><textarea id="write-desc" rows="4" placeholder="留空时使用正文开头"></textarea></label>
+        <label>资源状态<select id="write-visibility">
+          <option value="published">已发布 · 随网站发布</option>
+          <option value="draft">草稿 · 仅本机</option>
+          <option value="archived">已归档 · 仅本机</option>
+        </select></label>
         <label class="write-pin"><input id="write-pinned" type="checkbox">置顶这份资源</label>
         <details class="write-release">
           <summary>时间与版本</summary>
@@ -269,6 +274,7 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
       bodies[code].scrollTop = 0;
     }
     pinned.checked = record?.pinned === true;
+    $("#write-visibility").value = record?.status || (item ? "published" : defaultStatus);
     formatted.checked = record?.markdown === true;
     view = formatted.checked ? "live" : "source";
     picker.reset(record?.category, newCategory);
@@ -282,6 +288,7 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
     const values = pair => ({ zh: pair.zh.value, en: pair.en.value });
     const ids = tagPicker.ids();
     return { id, kind: "text", title: values(titles), text: values(bodies), ...(ids.length ? { tags: ids } : {}),
+      status: $("#write-visibility").value,
       version: $("#write-version").value.trim() || "v1.0", publishedOn: $("#write-date").value,
       versionNote: $("#write-note").value.trim(), ...(item?.historyPublic ? { historyPublic: true } : {}),
       ...(formatted.checked ? { markdown: true } : {}),
@@ -368,6 +375,7 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
     tagPicker.commit();
     const record = read();
     for (const [field, label] of [["title", "标题"], ["text", "正文"]]) {
+      if (record.status !== "published" && [...Object.values(record.title), ...Object.values(record.text)].some(v => v.trim())) break;
       if (Object.values(record[field]).some(value => value.trim())) continue;
       setOptions(false);
       if (view === "preview") viewMode("source");
@@ -401,10 +409,12 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
         if (titles[code].value !== record.title[code]) titles[code].value = record.title[code];
       }
       resizeTitle();
-      setState("已保存到本机", "saved");
+      const message = record.status === "draft" ? "已存入草稿箱" : record.status === "archived" ? "已归档" : "已保存到本机";
+      setState(message, "saved");
       warn("");
       if (dialog.hasAttribute("data-focus")) {
         clearTimeout(feedbackTimer);
+        $("#write-saved").textContent = message;
         $("#write-saved").hidden = false;
         feedbackTimer = setTimeout(() => { $("#write-saved").hidden = true; }, 1500);
       }
@@ -498,6 +508,8 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
   const restored = recovery?.record?.kind === "text";
   const source = restored ? recovery.record : item;
   if (restored && item) {
+    // Recovering an older browser draft must not expose a newly hidden entry.
+    if (item.status === "archived" || item.status === "draft" || !source.status) source.status = item.status;
     for (const key of ["version", "publishedOn", "versionNote"]) {
       if (!recovery.release || source[key] === recovery.release[key]) source[key] = item[key];
     }

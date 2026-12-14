@@ -107,8 +107,8 @@ body:has(.editor[open]) { overflow: hidden; }
   display: flex; align-items: center; justify-content: flex-end; gap: 10px;
   border-top: 1px solid var(--line); padding-top: 18px;
 }
-.editor:has(#editor-title) { padding-bottom: 0; scroll-padding-bottom: 80px; }
-.editor:has(#editor-title) .editor-actions {
+.editor:is(:has(#editor-title), .batch-dialog) { padding-bottom: 0; scroll-padding-bottom: 80px; }
+.editor:is(:has(#editor-title), .batch-dialog) .editor-actions {
   position: sticky; bottom: 0; z-index: 1; background: var(--surface);
   padding-block: 12px max(14px, env(safe-area-inset-bottom));
 }

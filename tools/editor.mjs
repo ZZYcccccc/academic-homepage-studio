@@ -8,7 +8,7 @@ import { Script } from "node:vm";
 
 import { exportSite } from "./export.mjs";
 import { createPublisher, publishedBase } from "./publish.mjs";
-import { atomicWrite, attachment, checkedExport, exampleDraft, existing, fail, maxFile, revision,
+import { atomicWrite, attachment, checkedExport, editorAttachment, editorResources, savedLink, exampleDraft, existing, fail, maxFile, revision,
   previewHistory, restoreVersion, saveProject, stringifyContent, versionHistory, writeAttachment } from "./store.mjs";
 
 export const project = createHash("sha256").update(realpathSync(resolve(import.meta.dirname, ".."))).digest("hex");
@@ -16,7 +16,7 @@ const token = randomUUID();
 const publish = createPublisher();
 const publicFiles = new Set(["index.html", "site.js", "content.js", "style.css",
   "tools/editor.css", "tools/editor.js", "tools/admin.css", "tools/admin.js",
-  "tools/writer.css", "tools/writer.js"]);
+  "tools/writer.css", "tools/writer.js", "tools/library-tools.js", "tools/library-tools.css", "tools/resource-transfer.js"]);
 const types = {
   ".html": "text/html", ".css": "text/css", ".js": "text/javascript",
   ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
@@ -34,6 +34,10 @@ async function serve(req, res) {
   if (name === "api/instance") {
     res.setHeader("Content-Type", "application/json");
     return res.end(JSON.stringify({ project }));
+  }
+  if (name === "content/resources.js") {
+    res.setHeader("Content-Type", "text/javascript; charset=utf-8");
+    return res.end(req.method === "HEAD" ? undefined : editorResources());
   }
   // Serve an unmodified copy of the static site under a project subpath.
   const preview = name.startsWith("preview/");
@@ -73,7 +77,7 @@ async function serve(req, res) {
   if (name.includes("\\") || name.includes("\0") ||
       name.split("/").some(part => !part || part.startsWith(".")) ||
       !(publicFiles.has(name) || /^(assets|content)\//.test(name))) fail(404, "not_found");
-  const path = existing(name);
+  const path = preview ? existing(name) : editorAttachment(name);
   if (!statSync(path).isFile()) fail(404, "not_found");
   const download = !preview && name.startsWith("assets/resources/");
   const type = download ? null : types[extname(path).toLowerCase()];
@@ -84,7 +88,7 @@ async function serve(req, res) {
     const tags = `<meta name="editor-token" content="${token}">
       <meta name="editor-revision" content="${revision()}">
       <link rel="stylesheet" href="tools/editor.css">
-      <script defer src="tools/editor.js"></script>`;
+      <script defer src="tools/editor.js?v=11"></script>`;
     return res.end(readFileSync(path, "utf8").replace("</head>", tags + "</head>"));
   }
   createReadStream(path).on("error", () => res.destroy()).pipe(res);
@@ -128,6 +132,11 @@ async function handleForm(req, kind, res) {
   if (kind === "save") return saveProject(form);
   if (kind === "history") return versionHistory(form);
   if (kind === "restore") return restoreVersion(form);
+  if (kind === "check-link") {
+    const url = savedLink(form);
+    const { checkLink } = await import("./link-check.mjs");
+    return { result: await checkLink(url) };
+  }
   if (kind === "export") return exportSite(res, checkedExport(form), await publishedBase());
   if (kind === "publish") return publish(form);
   const text = key => typeof form.get(key) === "string" ? form.get(key).trim() : "";
@@ -177,7 +186,7 @@ export function createEditorServer() {
       if (req.headers.host !== host) fail(403, "forbidden");
       if (req.method === "GET" || req.method === "HEAD") return await serve(req, res);
       if (req.method !== "POST" || !["/api/news", "/api/resources", "/api/save", "/api/history", "/api/restore",
-        "/api/example", "/api/export", "/api/publish"].includes(req.url)) fail(404, "not_found");
+        "/api/example", "/api/export", "/api/publish", "/api/check-link"].includes(req.url)) fail(404, "not_found");
       if (req.headers.origin !== "http://" + host || req.headers["x-editor-token"] !== token) {
         fail(403, "forbidden");
       }

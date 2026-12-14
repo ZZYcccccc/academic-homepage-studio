@@ -1,0 +1,28 @@
+#library-tools {
+  width: min(500px, 100% - 24px);
+  max-width: none;
+  max-height: 88dvh;
+  padding: clamp(16px, 4vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overscroll-behavior: contain;
+}
+#library-tools::backdrop { background: #0b101946; backdrop-filter: blur(5px); }
+#library-tools header, #library-tools .tool-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#library-tools header { justify-content: space-between; }
+#library-tools h2 { font-size: 19px; }
+#library-tools .icon { border-radius: 50%; background: var(--control); }
+#library-tools nav { display: flex; padding: 3px; margin: 16px 0; background: var(--control); border-radius: 13px; }
+#library-tools nav button { flex: 1; padding-inline: 2px; font-size: 14px; }
+#library-tools nav [aria-pressed=true] { background: var(--surface); color: var(--accent); box-shadow: 0 1px 4px #0001; }
+#library-tools p { font-size: 14px; line-height: 1.65; margin-block: 14px; }
+#library-tools p:empty { display: none; }
+#library-tools [data-panel] p { color: var(--muted); }
+#library-tools .tool-results { max-height: 38dvh; overflow: auto; }
+#library-tools .tool-results button { width: 100%; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); border-radius: 0; text-align: left; min-height: 48px; }
+#library-tools .tool-results small { flex: none; max-width: 48%; text-align: right; }
+#library-tools .tool-results small:not(.danger) { color: var(--muted); }
+@media (pointer: coarse) { #library-tools button { min-height: 44px; } }

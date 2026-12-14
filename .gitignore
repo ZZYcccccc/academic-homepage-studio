@@ -3,6 +3,8 @@ Thumbs.db
 Desktop.ini
 .homepage-backups/
 /.homepage-history/
+/.homepage-library/
+/homepage-resources*.json
 /.homepage-publish.json
 /homepage-site*.zip
 /academic-homepage-studio*.zip

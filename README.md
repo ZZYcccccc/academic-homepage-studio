@@ -44,6 +44,7 @@ The site opens in **Modern** by default. In the top bar, choose the left layout 
 - **Research** groups published and working papers by year. Filter by author, keyword, year or status, then export the matching citations as BibTeX.
 - **Teaching and Students** organize courses, syllabi and student groups.
 - **Resources** offers list and card views, highlighted search results and filters for categories, file types and tags. Visitors can sort by name, date or file size, then return from an entry without losing their place. Pin several items and arrange them in the editor to set the default order.
+- **[Resource management](docs/guide.en.md#manage-resources)** includes search, bulk category and tag changes, draft copies and recovery from Trash. Check duplicate files and external links or transfer resources as JSON. Drafts, archived items and Trash stay local.
 - Visitors can open links, preview documents, code and media, read Markdown, copy the source or download files.
 - **[LaTeX math](docs/guide.en.md#latex-math)** renders offline in Markdown. Preview equations as you type and click any formula to copy its source.
 - **[Share a resource](docs/guide.en.md#share-a-resource)** by selecting its title and copying the page link or downloading a QR code. The link stays the same when you rename the entry, change its category or replace its file.

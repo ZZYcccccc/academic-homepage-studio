@@ -94,7 +94,8 @@ export function createVersions({ root, existing, folder, maxFile, fail }) {
       }
       const createdAt = stamp(old.createdAt) ? old.createdAt : fallback;
       const updatedAt = stamp(old.updatedAt) ? old.updatedAt : createdAt;
-      previous.push({ ...clean(old), createdAt, updatedAt, version: old.version || "v1.0" });
+      previous.push({ ...clean(old), createdAt, updatedAt, version: old.version || "v1.0",
+        ...(old.status && old.status !== "published" ? { privateSnapshot: true } : {}) });
       row.createdAt = createdAt;
       row.updatedAt = new Date(Math.max(now, Date.parse(updatedAt) + 1)).toISOString();
       row.version ||= old.version || "v1.0";
@@ -107,7 +108,11 @@ export function createVersions({ root, existing, folder, maxFile, fail }) {
     let name;
     try { name = decodeURIComponent(file.split(/[?#]/, 1)[0]).replace(/^\.\//, ""); } catch { return; }
     if (!/^assets\/(?:resources|uploads)\/[^./\\\0][^/\\\0]*$/.test(name)) return;
-    if (!existsSync(join(root, name))) return;
+    if (!existsSync(join(root, name))) {
+      if (!name.startsWith("assets/resources/")) return;
+      name = ".homepage-library/files/" + basename(name);
+      if (!existsSync(join(root, name))) return;
+    }
     const path = existing(name);
     const info = statSync(path);
     if (!info.isFile() || info.size > maxFile) fail(400, "invalid_file");
@@ -181,7 +186,7 @@ export function createVersions({ root, existing, folder, maxFile, fail }) {
   // A browser cannot inject a path or create a public archive through a form.
   function visible(item) {
     const files = new Map();
-    const history = records(item.id).map(({ item: old, blob }) => {
+    const history = records(item.id).filter(entry => !entry.item.privateSnapshot).map(({ item: old, blob }) => {
       const row = { ...clean(old), createdAt: old.createdAt, updatedAt: old.updatedAt };
       if (blob) {
         if (!/^[0-9a-f]{64}$/.test(blob)) fail(409, "history_unavailable");

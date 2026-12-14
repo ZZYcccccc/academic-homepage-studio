@@ -74,7 +74,7 @@ In [Resources](http://127.0.0.1:4173/admin/#resources), expand an entry and open
 1. **Publication date** defaults to the creation date. A manual date controls the displayed calendar day only. It does not schedule publication. Visitors can sort by creation or update time in either direction. Default order restores pins and manual ordering.
 2. **Version** starts at `v1.0` and accepts custom labels. The current release note is public. When replacing a file, keep the label or choose an upgrade and edit the suggested value. Either option preserves the previous version.
 3. **Restore a version** after saving or discarding pending edits. Select **查看历史版本**, choose **恢复此版本**, then confirm. The old content becomes current and the previous current version remains available. The original creation time, permanent link and history visibility stay unchanged. A deleted category falls back to Other and removed tags are omitted. Publish again to update the site.
-4. **Public history** starts off. Enabling **向访客公开历史版本** and publishing or exporting makes all retained versions of that resource available, including old text, attachments, URLs and release notes. Disable it and publish again to remove historical downloads from the current deployment. Git history, caches and downloaded copies may still contain previous releases.
+4. **Public history** starts off. Enabling **向访客公开历史版本** and publishing or exporting shares versions saved in the Published state, including old text, attachments, URLs and release notes. Versions saved as drafts or archives stay local. Disable public history and publish again to remove historical downloads from the current deployment. Git history, caches and downloaded copies may still contain previous releases.
 
 Back up the project's hidden `.homepage-history/` folder when moving computers. Git and website exports exclude that directory. Link history records each previous URL. External sites can still change their own pages. Replace attachments through the editor so it can preserve the previous file before writing the new one.
 
@@ -99,13 +99,28 @@ Choose **Preview PDF** in the resource list or **在线预览** in an expanded e
 - Use the full-screen button to expand the reader. Where native full screen is unavailable, the reader fills the window. The download button saves the original, including password-protected files or files the reader cannot display.
 - Choose the back arrow or press Escape to close the reader. Visitors can also use browser Back. The resource list keeps its filters and scroll position.
 
+### Manage resources
+
+Open **资源** (Resources) and filter by status. Search across both languages, body text, filenames, URLs, categories and tags. All space-separated terms must match. **全部** (All) excludes Trash. Choose **批量分类** (Bulk categories) or **批量标签** (Bulk tags) and select individual items or **全选当前结果** (Select all results). Adding or removing tags affects only those items and keeps the tag library intact.
+
+Add an item in **草稿箱** (Drafts) to start a draft. Expand a resource to change its status or choose **复制为草稿** (Copy as draft) for an independent copy. Only **已发布** (Published) items appear on the public site. To unlist an item, choose **已归档** (Archived), save locally and republish. Return it to Published and republish to reactivate the same link.
+
+Back up the hidden `.homepage-library/` directory with your working copy. It holds drafts, archives, Trash and local uploads used only by those items. A file still used by a public entry remains accessible.
+
 ### Delete resources in bulk
 
-1. Open **资源 → 批量删除** (Bulk delete). Check the items to remove or choose **全选** (Select all), then **下一步** (Next).
-2. Review the list and count. Choose **返回** (Back) to adjust the selection or **确认删除** (Confirm deletion) to remove the selected items from the draft.
-3. **Before saving**, choose **撤销删除** (Undo deletion) above the list to restore the last batch while keeping other edits. Repeat to restore earlier batches.
+1. Choose **资源 → 批量删除** (Bulk delete). Pick items or **全选当前结果** (Select all results), then **下一步** (Next).
+2. Review the selection and choose **移入回收站** (Move to Trash). Before saving, use **撤销删除** (Undo deletion) to restore one batch at a time.
+3. After saving, open **回收站** (Trash) and choose **恢复资源** (Restore) or **批量恢复** (Bulk restore). Each item keeps its original status and ID. Save and republish to update the live site.
 
-When you choose **保存到本机**, the editor keeps categories, tags and attachments still in use. It moves unused attachments to a [local backup](#attachments-backups-and-conflicts).
+Choosing **彻底删除** (Delete permanently) and saving prevents recovery from Trash. Existing [local backups](#attachments-backups-and-conflicts) remain.
+
+### Resource tools
+
+- **重复文件** (Duplicate files) groups local attachments by content, even across filenames. Open a match to review it before deciding whether to delete it.
+- **检查链接 → 开始检查** (Check links) contacts saved public web addresses, including links in drafts and archives. Only HTTP 404 and 410 count as broken. Login restrictions and timeouts give inconclusive results. Local network addresses and unsaved URLs are skipped.
+- **导入导出** (Import and export) transfers resources as JSON. Keep this file private. It includes unsaved edits, drafts, archives, categories, tags and local attachments. It excludes Trash and version history. Limits are 50 MB per file, 90 MB for all attachments and 128 MB for the JSON file.
+- Select a JSON file from this tool, review it and choose **导入到草稿箱** (Import as drafts). Imported entries get new IDs. The editor keeps existing resources, merges categories and tags and converts remote attachments to links. Save locally after review. Use the website export or Publish action to share a public copy.
 
 ### Manage resource categories
 
@@ -113,7 +128,7 @@ Each resource belongs to one category. When editing a file, link or text entry, 
 
 - Open **资源 → 管理分类** (Manage categories) to see live resource counts. Expand a category to rename it, pick an icon or enter an emoji or short text. Drag categories or use **上移** (Move up) and **下移** (Move down) to reorder them.
 - **合并分类** (Merge categories) moves all items to the destination and removes the source category. **删除分类** (Delete category) defaults to **其他** (Other) as the destination. You can choose a different category. Review the count and destination before confirming. Files, text and tags stay intact. You cannot delete Other or merge it into another category.
-- To move selected resources, choose **资源 → 批量移动** (Bulk move), check the items, select the destination and choose **移动** (Move).
+- To move selected resources, choose **资源 → 批量分类** (Bulk categories), check the items and select the destination.
 
 In the management form, choose **保存到本机** to save. Until then, **更多操作 → 撤销修改** discards all unsaved edits. In quick upload and the writer’s **设置** (Settings), confirming deletion of a saved category updates the local project immediately and keeps the current draft open.
 
