@@ -323,7 +323,10 @@
     return group("默认显示", stack(
       grid(field("profile.settings.language", "语言", { values: [["zh", "中文"], ["en", "English"]] }),
         field("profile.settings.theme", "主题", { values: [["light", "浅色"], ["dark", "深色"]] })),
-      field("profile.updated", "页脚更新月份", { type: "month", hint: "留空时隐藏更新日期。" })
+      field("profile.updated", "页脚更新月份", { type: "month", hint: "留空时隐藏更新日期。" }),
+      field("profile.settings.siteUrl", "公开网址", { type: "url",
+        placeholder: $('meta[name="share-site"]')?.content || "https://example.org/",
+        hint: "选填。使用自定义域名或导出网站时，填写含子目录的主页网址，用于资源分享和预览图。" })
     )) + group("顶部导航", stack(
       grid(...Object.entries(routes).map(([key, label]) =>
         check(`profile.settings.hidden.${key}`, label, !opts.hidden.includes(key)))),
@@ -777,6 +780,8 @@
         </summary>` : `<summary>${summary(type, record)}</summary>`}
         <div class="entry-content stack">
           ${contents(id, type, record)}
+          ${type === "resources" && record.id && !pendingFile && !draft.profile.settings.hidden.includes("resources")
+            ? `<div class="admin-share">${resourceShare.controls(i, "zh")}</div>` : ""}
           <div class="bar">
             <div class="actions tight">${move(-1, "上移", "up", i === 0)}${move(1, "下移", "down", i === records.length - 1)}</div>
             ${reserved ? '<span class="minor">默认分类</span>' : categories ? `<div class="actions">
@@ -1355,6 +1360,21 @@
     const target = event.target.closest("button");
     if (!target || operation) return;
     const { add, remove, move, by, clear } = target.dataset;
+    if (target.matches("[data-copy-resource], [data-share]")) {
+      const item = get(target.closest("[data-entry]").dataset.entry);
+      const site = draft.profile.settings.siteUrl || $('meta[name="share-site"]')?.content;
+      const base = site ? resourceTypes.webURL(site) : new URL("/preview/", location.origin);
+      if (!base || base.search || base.hash) return error("请先在网站设置中检查公开网址。");
+      if (!base.pathname.endsWith("/")) base.pathname += "/";
+      const options = {
+        item, language: "zh", url: new URL(resourceIds.path(item.id), base).href,
+        title: title(item.title) || item.filename || item.file?.split("/").pop() || "未命名资源",
+        summary: title(item.description) || title(item.text).slice(0, 96) || item.url || "",
+        hint: site ? "保存并发布后，访客即可通过此链接查看最新内容。" : ""
+      };
+      if (target.hasAttribute("data-share")) return resourceShare.open(options);
+      return resourceShare.copy(target, options);
+    }
     if (target.hasAttribute("data-pdf-preview")) {
       const item = get(target.closest("[data-entry]").dataset.entry);
       const link = target.parentElement.querySelector("a[download]");
@@ -1458,7 +1478,7 @@
   function validate(data) {
     function invalid(path, message) {
       const [root, key] = path.split(".");
-      const panel = root === "profile" && key === "bio" ? "bio" : root;
+      const panel = root === "profile" && ["bio", "settings"].includes(key) ? key : root;
       showPanel(panel);
       const input = document.getElementsByName(path)[0] || document.getElementsByName(path + ".zh")[0];
       if (input) {
@@ -1472,6 +1492,11 @@
     const any = value => [value?.en, value?.zh].some(s => (Array.isArray(s) ? s.join("") : s || "").trim());
     const web = value => /^https?:\/\//i.test(value) && URL.canParse(value);
     if (!any(data.profile.name)) return invalid("profile.name", "请至少填写一种语言的姓名。");
+    if (data.profile.settings.siteUrl) {
+      const base = resourceTypes.webURL(data.profile.settings.siteUrl);
+      if (!base || base.search || base.hash) return invalid("profile.settings.siteUrl",
+        "请填写完整的 http:// 或 https:// 主页网址，不含查询参数和 #。");
+    }
     if (data.profile.email && !/^[^\s@]+@[^\s@]+$/.test(data.profile.email)) return invalid("profile.email", "请检查电子邮箱。");
     for (const [key, url] of Object.entries(data.socialLinks)) {
       if (url && !web(url)) return invalid(`socialLinks.${key}`, "请填写以 https:// 或 http:// 开头的个人网址。");

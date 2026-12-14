@@ -20,19 +20,22 @@ const connect = (name = repository) => action("connect", { repository: name, tok
 async function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), "homepage-publish-"));
   t.after(() => rmSync(root, {recursive:true, force:true}));
-  const visit = ["index.html","style.css","site.js","LICENSE","assets/avatar.svg","assets/roboto.css",
+  const visit = ["assets/resource-ids.js", "assets/qrcode.js", "assets/qrcode-LICENSE.txt", "assets/share.js", "assets/share.css",
+    "index.html","style.css","site.js","LICENSE","assets/avatar.svg","assets/roboto.css",
     "assets/roboto-LICENSE.txt","assets/social-icons.js","assets/simple-icons-LICENSE.md", "assets/resource-types.js", "assets/markdown.css", "assets/marked.umd.js", "assets/marked-LICENSE.md",
   "assets/pdf-reader.css", "assets/pdf-reader.js", "assets/pdf-search.js",
   "assets/pdfjs/pdf.min.js", "assets/pdfjs/pdf.worker.min.js", "assets/pdfjs/LICENSE.txt",
   "assets/pdfjs/cmaps.bin", "assets/pdfjs/standard_fonts.bin", "assets/pdfjs/wasm.bin"];
-  const scripts = ["content.js","content/publications.js","content/news.js","content/resources.js"];
+  const scripts = ["404.html", "content.js","content/publications.js","content/news.js","content/resources.js"];
   for (const name of [...visit, ...scripts, "assets/private.pdf"]) {
     const file = join(root, name);
     mkdirSync(dirname(file), {recursive:true});
-    writeFileSync(file, name);
+    if (["assets/resource-ids.js", "assets/resource-types.js"].includes(name)) {
+      copyFileSync(new URL("../" + name, import.meta.url), file);
+    } else writeFileSync(file, name);
   }
   mkdirSync(join(root, "tools"));
-  for (const module of ["store","export","publish","publish-sync","publish-access"]) {
+  for (const module of ["store","export","share","share-image","publish","publish-sync","publish-access"]) {
     const name = "tools/" + module + ".mjs";
     copyFileSync(new URL("../" + name, import.meta.url),join(root, name));
   }

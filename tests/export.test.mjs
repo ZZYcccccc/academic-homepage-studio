@@ -7,6 +7,7 @@ import { Writable } from "node:stream";
 import { pathToFileURL } from "node:url";
 
 const shell = [
+  "assets/resource-ids.js", "assets/qrcode.js", "assets/qrcode-LICENSE.txt", "assets/share.js", "assets/share.css",
   "index.html", "site.js", "style.css", "LICENSE", "assets/avatar.svg", "assets/roboto.css",
   "assets/roboto-LICENSE.txt", "assets/social-icons.js", "assets/simple-icons-LICENSE.md",
   "assets/resource-types.js", "assets/markdown.css", "assets/marked.umd.js", "assets/marked-LICENSE.md",
@@ -18,7 +19,7 @@ const shell = [
 async function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), "homepage-export-test-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  for (const name of [...shell, "tools/store.mjs", "tools/export.mjs"]) {
+  for (const name of [...shell, "tools/store.mjs", "tools/export.mjs", "tools/share.mjs", "tools/share-image.mjs"]) {
     mkdirSync(dirname(join(root, name)), { recursive: true });
     copyFileSync(new URL("../" + name, import.meta.url), join(root, name));
   }
@@ -29,7 +30,7 @@ async function fixture(t) {
     studentGroups: [{ title: { zh: "PRIVATE" } }], newsItems: [{ body: { en: "PRIVATE" } }],
     teaching: [{ courses: [{ syllabus: "assets/PRIVATE.pdf" }] }],
     publications: [{ url: "https://example.com", pdf: "assets/paper.pdf", code: "./assets/代码.zip" }],
-    resources: [{ category: "test", file: "assets/%E4%BB%A3%E7%A0%81.zip?download=1#test" }],
+    resources: [{ id: "course", category: "test", file: "assets/%E4%BB%A3%E7%A0%81.zip?download=1#test" }],
     resourceCategories: { test: { zh: "课程资料" }, unused: { zh: "PRIVATE" } }
   };
   const chunks = [];
@@ -81,7 +82,7 @@ test("export only shown sections and explicitly referenced files, including UTF-
   assert.equal(zip.includes("PRIVATE"), false);
   const files = unpack(zip);
   assert.deepEqual([...files.keys()].sort(), [
-    ...shell, ".nojekyll", "content.js", "content/news.js", "content/publications.js",
+    ...shell, ".nojekyll", "404.html", "r/course.html", "assets/share/course.png", "content.js", "content/news.js", "content/publications.js",
     "content/resources.js", "assets/代码.zip", "assets/paper.pdf"
   ].sort());
   assert.deepEqual(files.get("assets/paper.pdf"), paper);

@@ -9,7 +9,7 @@ async function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), "homepage-example-test-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const path = name => join(root, name);
-  for (const name of ["tools/store.mjs", "tools/example"]) {
+  for (const name of ["assets/resource-ids.js", "tools/store.mjs", "tools/example"]) {
     cpSync(new URL("../" + name, import.meta.url), path(name), { recursive: true });
   }
   // The working site may already be personalized. Start with independent content.

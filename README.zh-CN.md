@@ -44,6 +44,7 @@
 - **研究**将已发表论文和工作论文按年份分组。访客可以按作者、关键词、年份和发表状态筛选，并导出匹配论文的 BibTeX。
 - **教学与学生**按学校介绍课程和教学大纲，按组展示学生名单。
 - **资源**支持按分类、类型、格式和标签组合搜索。多选标签可选「同时包含」或「包含任一」。访客能打开链接，预览文档、代码和音视频，阅读 Markdown，复制原文或下载文件。置顶只影响资源页的排序。
+- **[分享资源](docs/guide.zh-CN.md#分享资源)** 时，点标题打开详情页，可复制分享链接或下载二维码。修改标题、调整分类或更换附件后，原链接和二维码仍然有效。
 - **[PDF 阅读器](docs/guide.zh-CN.md#在线阅读-pdf)** 支持跳页、全文搜索和高亮、缩放、全屏阅读及原件下载。关闭后保留列表筛选和阅读前的位置。
 
 在示例研究页输入 `treatment`，再选择 `2025` 年，可以看到标题和摘要中的匹配词。
@@ -75,5 +76,7 @@
 阅读器基于 [Mozilla PDF.js](https://github.com/mozilla/pdf.js)，采用 Apache 2.0 许可。库、字符映射、字体和图像解码器的许可随[项目一同提供](assets/pdfjs/LICENSE.txt)。
 
 Markdown 排版使用本地自带的 [Marked](https://github.com/markedjs/marked) 解析器，采用 [MIT 许可](assets/marked-LICENSE.md)，无需另行安装。
+
+二维码由 Kazuhiko Arase 的 QRCode for JavaScript 在本地生成，采用 [MIT 许可](assets/qrcode-LICENSE.txt)。
 
 内置 Roboto 字体采用 [SIL Open Font License 1.1](assets/roboto-LICENSE.txt)。社交图标来自 [Simple Icons 11.15.0](https://github.com/simple-icons/simple-icons/tree/11.15.0)，附有 [CC0 声明](assets/simple-icons-LICENSE.md)。相关品牌名称和商标归各自权利人所有。

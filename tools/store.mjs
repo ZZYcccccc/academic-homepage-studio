@@ -4,6 +4,7 @@ import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, realpathS
   statSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { Script } from "node:vm";
+import resourceIds from "../assets/resource-ids.js";
 
 const root = realpathSync(resolve(import.meta.dirname, ".."));
 export const maxFile = 50 * 1024 * 1024;
@@ -126,6 +127,10 @@ function validate(data) {
   link(profile.avatar);
   const settings = profile.settings;
   if (settings) {
+    if (settings.siteUrl !== undefined && settings.siteUrl !== "") {
+      resourceLink(settings.siteUrl);
+      requireData(!/[?#]/.test(settings.siteUrl));
+    }
     requireData(["en", "zh"].includes(settings.language) && ["light", "dark"].includes(settings.theme)
       && strings(settings.hidden) && settings.hidden.every(name =>
         ["research", "news", "teaching", "students", "resources"].includes(name)));
@@ -164,7 +169,7 @@ function validate(data) {
     link(article.url, "news");
   }
   validateResourceLabels(resourceCategories, resourceTags);
-  const resourceIds = new Set();
+  const resourcePaths = new Set();
   for (const item of resources) {
     requireData(item.tags === undefined || (strings(item.tags) && new Set(item.tags).size === item.tags.length
       && item.tags.every(id => Object.hasOwn(resourceTags, id))));
@@ -173,8 +178,8 @@ function validate(data) {
       && (item.category === undefined || string(item.category)));
     // Old attachments can lack an ID. Every new permalink must be unambiguous.
     if (item.id !== undefined || !fileResource(item)) {
-      requireData(string(item.id) && item.id.trim() && item.id.isWellFormed() && !resourceIds.has(item.id));
-      resourceIds.add(item.id);
+      requireData(string(item.id) && item.id.trim() && item.id.isWellFormed() && !resourcePaths.has(resourceIds.path(item.id)));
+      resourcePaths.add(resourceIds.path(item.id));
     }
     if (item.kind === "text") {
       requireData(filledPair(item.title) && filledPair(item.text) && item.file === undefined && item.url === undefined
@@ -374,6 +379,7 @@ function retainResourceURLs(before, data, uploads) {
   let rows;
   try { rows = JSON.parse(array.replace(/,\s*\]$/, "]")); } catch { return; }
   if (!records(rows)) return;
+  resourceIds.ensure(rows);
   const old = referenceText(Object.values(before).join("\n"));
   const remaining = referenceText(JSON.stringify(data));
   for (const upload of candidates) {
@@ -496,6 +502,10 @@ export async function saveProject(form) {
   requireData(record(data) && strings(requested) && requested.every(key => keys.includes(key)));
   const changed = new Set(requested);
   if (changed.has("resourceTags")) requireData(record(data.resourceTags));
+  if (changed.has("resources") && records(data.resources)) {
+    resourceIds.ensure(data.resources, item => item.file?.startsWith?.("upload:")
+      ? form.get("replace:" + item.file) || randomUUID() : item.file);
+  }
   const uploads = await prepareFiles(form, data, changed).catch(error => {
     if (error instanceof TypeError) fail(400, "invalid_data");
     throw error;

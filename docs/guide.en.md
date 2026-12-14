@@ -59,9 +59,15 @@ The management interface is in Chinese. The controls below are listed by their o
 1. Open **资源 → 添加资源 → 上传文件**. Drop one or more files into the upload area or click to select them. Each file gets its own entry, named after the file without its extension. To apply one category and set of tags to a batch, select them before dropping the files.
 2. Review each entry. Open **更多选项** (More options) for the English name, descriptions, keywords and **置顶这份资源** (Pin this resource). Choose **保存到本机** to save.
 
-To update your CV, expand **个人简历（CV）** and choose **更换文件** (Replace file). Select one file. Keep the existing entry to preserve its `#resources/ID` share link. Update the employment and education sections separately.
+To update your CV, expand **个人简历（CV）** and choose **更换文件** (Replace file). Select one file. Update the employment and education sections separately.
 
-**Share the resource link.** On the published site, use **Copy resource link** on the file entry. The direct download URL can stay the same only when the extension matches and the editor can verify the original attachment in `assets/resources/` belongs exclusively to that entry. Shared attachments, format changes or uncertain ownership can result in a new download URL.
+### Share a resource
+
+Select the title of a file, article or external link to open its own page. From the list, the detail page or the expanded entry in the editor, choose **Copy share link** (复制分享链接). **Link copied** confirms that the page URL is on the clipboard. Choose **Share and QR code → Save QR code** (分享与二维码 → 保存二维码) to download a PNG.
+
+The editor assigns each resource a stable ID. Keep the same entry when you rename it, change its category or replace an attachment. Its link and QR code continue to work, even if the direct download URL changes. Existing `#resources/<id>` links still open the resource.
+
+Share the published URL. Links starting with `http://127.0.0.1` work only on the computer running the editor. Platforms that read Open Graph metadata can show the title, summary and preview image. They may cache an earlier preview or show only the URL.
 
 ### Add a web link
 
@@ -161,7 +167,9 @@ For later updates, click **发布到 GitHub** again. Unchanged files need no new
 2. Choose **更多操作 → 导出网站** (More actions → Export site) at the top right of the editor. If you have unsaved edits, you can confirm a save before export. The browser downloads `homepage-site.zip`. Publishing to GitHub is a separate step.
 3. Extract the ZIP into an empty folder and open its `index.html` to check the result. When viewing local files, some browsers open PDFs or text documents directly. Right-click the link to save a copy.
 4. Copy the **contents of the extracted folder** into the GitHub Pages publishing directory. Include `index.html`, the hidden `.nojekyll` file and all sibling files and folders. Preserve the folder structure. No build step is needed. Keep your working project and ZIP outside the published directory.
-5. On later updates, remove obsolete files from the publishing directory so old download links no longer work.
+5. Deploy the resource pages (`r/*.html`), preview images (`assets/share/*.png`) and `404.html` together. Republish after edits or deletions. For manual updates, remove obsolete pages, preview images and unused attachments from the published site.
+
+The editor sets absolute URLs automatically for the configured personal site and the default GitHub Pages destination. For a custom domain or a manual export, enter the full public URL, including any subdirectory, under **网站设置 → 公开网址** before exporting. For example, use `https://example.org/lab/` if your homepage lives under `/lab/`.
 
 The export includes the page, styles, scripts, project MIT license, visible section data, fonts, icons, their licenses and the local attachments used by public entries. External links stay intact. Keep local attachments under `assets/`. A missing public file prevents export. The archive excludes the editor, launchers, original example pack, backups, unused attachments and entries from hidden sections. Hiding a section preserves its local data. A shared attachment stays in the archive if any public entry links to it.
 
@@ -169,7 +177,7 @@ The ZIP includes [Marked](../assets/marked-LICENSE.md), a local MIT-licensed Mar
 
 Allow enough temporary disk space for the archive. ZIP32 exports must be smaller than 4 GiB and contain fewer than 65,535 files.
 
-To share a section, append `#home`, `#news`, `#research`, `#teaching`, `#students` or `#resources` to your public site URL. To share a specific article, open it and copy the full address ending in `#news/POST_ID`. For a file or text entry, share its public link ending in `#resources/ID`.
+To share a section, append `#home`, `#news`, `#research`, `#teaching`, `#students` or `#resources` to your public site URL. To share a specific article, open it and copy the full address ending in `#news/POST_ID`. For a file, text entry or web link, [share its resource page](#share-a-resource).
 
 ### First deployment to GitHub Pages
 

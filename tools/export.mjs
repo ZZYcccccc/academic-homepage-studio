@@ -1,14 +1,17 @@
 // Build a public copy without evaluating the content scripts or walking the project tree.
 import { randomUUID } from "node:crypto";
-import { createReadStream } from "node:fs";
+import { createReadStream, readFileSync } from "node:fs";
 import { open, stat, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import zlib from "node:zlib";
 import { existing, fail, stringifyContent } from "./store.mjs";
+import ids from "../assets/resource-ids.js";
+import { addSharePages } from "./share.mjs";
 
 const required = [
+  "assets/resource-ids.js", "assets/share.js", "assets/share.css", "assets/qrcode.js", "assets/qrcode-LICENSE.txt",
   "index.html", "style.css", "site.js", "LICENSE", "assets/avatar.svg",
   "assets/roboto.css", "assets/roboto-LICENSE.txt",
   "assets/social-icons.js", "assets/simple-icons-LICENSE.md",
@@ -51,7 +54,7 @@ function publicResource(item) {
   return entry;
 }
 
-export function publicFiles(data) {
+export function publicFiles(data, site = "") {
   const { profile, education, experience, socialLinks } = data;
   const hidden = new Set(profile.settings?.hidden);
   const teaching = hidden.has("teaching") ? [] : data.teaching;
@@ -59,7 +62,7 @@ export function publicFiles(data) {
   const newsItems = hidden.has("news") ? [] : data.newsItems;
   const publications = hidden.has("research") ? [] : data.publications;
   const paperSearch = hidden.has("research") ? {} : data.paperSearch;
-  const resources = hidden.has("resources") ? [] : data.resources.map(publicResource);
+  const resources = hidden.has("resources") ? [] : ids.ensure(data.resources.map(publicResource));
   const used = new Set(resources.map(item =>
     Object.hasOwn(data.resourceCategories, item.category) ? item.category : "other"));
   const resourceCategories = Object.fromEntries(
@@ -90,6 +93,8 @@ export function publicFiles(data) {
   }
   for (const school of teaching) for (const course of school.courses) include(course.syllabus);
   for (const item of resources) include(item.file);
+  addSharePages(files, resources.length ? readFileSync(existing("index.html"), "utf8") : "",
+    resources, profile, resourceCategories, profile.settings?.siteUrl || site);
   return files;
 }
 
@@ -187,8 +192,8 @@ async function buildZip(output, files) {
   return position + end.length;
 }
 
-export async function exportSite(res, data) {
-  const files = publicFiles(data);
+export async function exportSite(res, data, site) {
+  const files = publicFiles(data, site);
   // Finish all reads before sending status 200. Missing files yield a JSON error, not a partial ZIP.
   const path = join(tmpdir(), "homepage-" + randomUUID() + ".zip");
   const output = await open(path, "wx", 0o600);

@@ -44,6 +44,7 @@ The site opens in **Modern** by default. In the top bar, choose the left layout 
 - **Research** groups published and working papers by year. Filter by author, keyword, year or status, then export the matching citations as BibTeX.
 - **Teaching and Students** organize courses, syllabi and student groups.
 - **Resources** combines search with category, type, format and tag filters. Match all or any selected tags. Visitors can open links, preview documents, code and media, read Markdown, copy the source or download files. Pinned resources appear first on this page only.
+- **[Share a resource](docs/guide.en.md#share-a-resource)** by selecting its title and copying the page link or downloading a QR code. The link stays the same when you rename the entry, change its category or replace its file.
 - **[PDF reader](docs/guide.en.md#read-a-pdf)** opens in place with page navigation, highlighted search results, zoom, full screen and the original download. Closing it restores the filtered list.
 
 Try searching for `treatment` and selecting `2025` in the sample research page.
@@ -75,5 +76,7 @@ The project code is available under the [MIT license](LICENSE). Authors retain t
 The reader uses [Mozilla PDF.js](https://github.com/mozilla/pdf.js) under Apache 2.0. See the [bundled notices](assets/pdfjs/LICENSE.txt) for the library, character maps, fonts and image decoders.
 
 Markdown uses the bundled [Marked](https://github.com/markedjs/marked) parser under the [MIT license](assets/marked-LICENSE.md). No separate installation is needed.
+
+QR codes are generated locally with Kazuhiko Arase’s [QRCode for JavaScript](assets/qrcode-LICENSE.txt) under the MIT license.
 
 The bundled Roboto font uses the [SIL Open Font License 1.1](assets/roboto-LICENSE.txt). The social icons come from [Simple Icons 11.15.0](https://github.com/simple-icons/simple-icons/tree/11.15.0) with its [CC0 notice](assets/simple-icons-LICENSE.md). Brand names and marks belong to their respective owners.

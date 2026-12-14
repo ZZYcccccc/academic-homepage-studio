@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import { Script } from "node:vm";
 
 import { exportSite } from "./export.mjs";
-import { createPublisher } from "./publish.mjs";
+import { createPublisher, publishedBase } from "./publish.mjs";
 import { atomicWrite, attachment, checkedExport, exampleDraft, existing, fail, maxFile, revision,
   saveProject, stringifyContent, writeAttachment } from "./store.mjs";
 
@@ -24,7 +24,7 @@ const types = {
   ".gif": "image/gif", ".txt": "text/plain", ".md": "text/markdown", ".csv": "text/csv"
 };
 
-function serve(req, res) {
+async function serve(req, res) {
   let name;
   try {
     name = decodeURIComponent(req.url.split("?")[0]).slice(1) || "index.html";
@@ -46,10 +46,18 @@ function serve(req, res) {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     if (req.method === "HEAD") return res.end();
     const source = readFileSync(existing("tools/admin.html"), "utf8");
-    const tags = `<meta name="editor-token" content="${token}">
+    const tags = `<meta name="share-site" content="${await publishedBase()}">
+      <meta name="editor-token" content="${token}">
       <meta name="editor-project" content="${project}">
       <meta name="editor-revision" content="${revision()}">`;
     return res.end(source.replace("</head>", tags + "</head>"));
+  }
+  // A local preview reads the latest draft content scripts. Published pages
+  // have their own HTML with crawler-visible metadata generated at export.
+  if (/^r\/[^/\\\\\0]+\.html$/i.test(name)) {
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    if (req.method === "HEAD") return res.end();
+    return res.end(readFileSync(existing("index.html"), "utf8").replace("<head>", '<head><base href="../">'));
   }
   if (name.includes("\\") || name.includes("\0") ||
       name.split("/").some(part => !part || part.startsWith(".")) ||
@@ -107,7 +115,7 @@ async function handleForm(req, kind, res) {
   const form = await new Response(req, { headers: { "content-type": req.headers["content-type"] } })
     .formData().catch(() => fail(400, "invalid_form"));
   if (kind === "save") return saveProject(form);
-  if (kind === "export") return exportSite(res, checkedExport(form));
+  if (kind === "export") return exportSite(res, checkedExport(form), await publishedBase());
   if (kind === "publish") return publish(form);
   const text = key => typeof form.get(key) === "string" ? form.get(key).trim() : "";
   const pair = field => ({ zh: text(field + "Zh"), en: text(field + "En") });
@@ -152,7 +160,7 @@ export function createEditorServer() {
     res.setHeader("Content-Security-Policy", "frame-ancestors 'none'");
     try {
       if (req.headers.host !== host) fail(403, "forbidden");
-      if (req.method === "GET" || req.method === "HEAD") return serve(req, res);
+      if (req.method === "GET" || req.method === "HEAD") return await serve(req, res);
       if (req.method !== "POST" || !["/api/news", "/api/resources", "/api/save", "/api/example", "/api/export", "/api/publish"].includes(req.url)) fail(404, "not_found");
       if (req.headers.origin !== "http://" + host || req.headers["x-editor-token"] !== token) {
         fail(403, "forbidden");

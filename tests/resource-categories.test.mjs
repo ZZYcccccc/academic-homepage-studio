@@ -9,10 +9,10 @@ import { prependEntry } from "../tools/editor.mjs";
 import { publicFiles } from "../tools/export.mjs";
 
 const script = "content/resources.js";
-const original = { title: { zh: "旧资料" }, category: "other", file: "assets/resources/original.txt" };
+const original = { id: "original", title: { zh: "旧资料" }, category: "other", file: "assets/resources/original.txt" };
 const category = "category-notes";
 const label = { zh: "笔记", en: 'Notes "A"\u2028const resources = [];\u2029const resourceCategories = {};' };
-const upload = { title: { zh: "讲义" }, category, file: "assets/resources/notes.txt" };
+const upload = { id: "upload", title: { zh: "讲义" }, category, file: "assets/resources/notes.txt" };
 
 function readContent(source) {
   return {
@@ -25,7 +25,7 @@ test("quick uploads add and reuse one category without changing existing content
   const source = '// const resources = [];\nconst resourceCategories = {"other":{"zh":"其他"}};\n' +
     "const resources = [" + JSON.stringify(original) + "];";
   const first = prependEntry(source, "resources", upload, label);
-  const next = { ...upload, file: "assets/resources/next.txt" };
+  const next = { ...upload, id: "next", file: "assets/resources/next.txt" };
   const second = prependEntry(first, "resources", next);
   assert.ok(second.startsWith("// const resources = [];\n"));
   assert.doesNotMatch(second, /[\u2028\u2029]/);
@@ -40,6 +40,7 @@ test("a category shared by a file and a text can be renamed or removed without l
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const path = name => join(root, name);
   for (const name of ["content", "tools", "assets/resources"]) mkdirSync(path(name), { recursive: true });
+  copyFileSync(new URL("../assets/resource-ids.js", import.meta.url), path("assets/resource-ids.js"));
   copyFileSync(new URL("../tools/store.mjs", import.meta.url), path("tools/store.mjs"));
   const { saveProject, checkedExport, revision } = await import(pathToFileURL(path("tools/store.mjs")).href);
   const data = JSON.parse(readFileSync(new URL("../tools/example/data.json", import.meta.url), "utf8"));
@@ -72,7 +73,7 @@ test("a category shared by a file and a text can be renamed or removed without l
 
   const editor = { document: { querySelector: () => null } };
   runInNewContext(readFileSync(new URL("../tools/editor.js", import.meta.url), "utf8"), editor);
-  const legacy = { ...original, category: "missing" };
+  const legacy = { ...original, id: "legacy", category: "missing" };
   data.resources.push({ ...legacy });
   editor.removeResourceCategory(data, "other");
   editor.removeResourceCategory(data, "missing");

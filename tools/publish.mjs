@@ -2,6 +2,8 @@
 import { randomUUID } from "node:crypto";
 import { readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import ids from "../assets/resource-ids.js";
+import { pagesBase } from "./share.mjs";
 import { publicFiles } from "./export.mjs";
 import { checkedExport, existing, fail, maxFile, revision } from "./store.mjs";
 import { createPublishAccess } from "./publish-access.mjs";
@@ -22,13 +24,17 @@ function validBranch(branch) {
     && !branch.includes("..") && branch.split("/").every(part => part && !part.startsWith("."));
 }
 
+export async function publishedBase() {
+  try { return pagesBase((await readState())?.repository); } catch { return ""; }
+}
+
 async function readState() {
   try {
     const state = JSON.parse(await readFile(existing(stateFile), "utf8"));
     if (repositoryName(state.repository) !== state.repository || !Number.isSafeInteger(state.id)
         || !validBranch(state.branch) || (state.commit !== null && !/^[a-f0-9]{40}$/.test(state.commit))
         || !Array.isArray(state.paths) || !state.paths.every(path =>
-          typeof path === "string" && path.startsWith("assets/") && !path.includes("\\") &&
+          typeof path === "string" && (path.startsWith("assets/") || ids.validPage(path)) && !path.includes("\\") &&
           path.split("/").every(part => part && !part.startsWith(".")))) fail(409, "publish_state");
     return state;
   } catch (error) {
@@ -93,8 +99,8 @@ async function destination(request, name) {
   return { repository: repo.full_name, id: repo.id, branch: repo.default_branch, hasPages: !!repo.has_pages };
 }
 
-function filesForUpload(data) {
-  const files = publicFiles(data);
+function filesForUpload(data, base) {
+  const files = publicFiles(data, base);
   for (const [name, contents] of files) {
     if (contents !== null) continue;
     files.set(name, async () => {
@@ -144,7 +150,7 @@ export function createPublisher({ access = createPublishAccess(), send = fetch }
           await access.clear();
           return settings(state);
         case "publish": {
-          const files = filesForUpload(checkedExport(form));
+          const files = filesForUpload(checkedExport(form), pagesBase(state?.repository));
           if (!state) fail(401, "connect_required");
           // Pin both the tab's destination and GitHub's immutable repository ID.
           if (form.get("repository") !== state.repository || form.get("branch") !== state.branch) {
@@ -161,7 +167,7 @@ export function createPublisher({ access = createPublishAccess(), send = fetch }
             branch: target.branch, confirmedHead: form.get("confirmedHead") || undefined
           });
           if (!result.needsConfirmation && (result.commit !== state.commit || target.hasPages !== state.hasPages)) {
-            const paths = [...files.keys()].filter(path => path.startsWith("assets/"));
+            const paths = [...files.keys()].filter(path => (path.startsWith("assets/") || ids.validPage(path)));
             await saveState({ ...target, commit: result.commit, paths });
           }
           return { ...settings(target), ...result };

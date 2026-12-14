@@ -11,7 +11,7 @@ const assets = "assets/resources";
 const resourceCategories = { other: { zh: "其他" }, notes: { zh: "笔记", icon: "📚" } };
 const resourceTags = { old: { zh: "旧资料" }, topic: { en: "Topic" } };
 const kept = [
-  { title: { en: "Legacy" }, file: assets + "/shared.csv", category: "notes" },
+  { id: "legacy", title: { en: "Legacy" }, file: assets + "/shared.csv", category: "notes" },
   { kind: "text", id: "keep", title: { zh: "保留" }, text: { zh: "正文" }, category: "notes", tags: ["topic"] }
 ];
 const resources = [
@@ -35,6 +35,7 @@ async function fixture(t, { broken = false } = {}) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const path = name => join(root, name);
   for (const dir of ["tools", "content", assets]) mkdirSync(path(dir), { recursive: true });
+  copyFileSync(new URL("../assets/resource-ids.js", import.meta.url), path("assets/resource-ids.js"));
   copyFileSync(new URL("../tools/store.mjs", import.meta.url), path("tools/store.mjs"));
   const store = await import(pathToFileURL(path("tools/store.mjs")).href);
   const course = { title: { en: "Course" }, syllabus: "./assets/%72esources/course.md?ref=1#week" };

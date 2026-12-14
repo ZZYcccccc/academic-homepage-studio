@@ -18,6 +18,7 @@ async function fixture(t, resources = []) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const path = name => join(root, name);
   for (const dir of ["tools/example", "content", "assets/resources"]) mkdirSync(path(dir), { recursive: true });
+  copyFileSync(new URL("../assets/resource-ids.js", import.meta.url), path("assets/resource-ids.js"));
   copyFileSync(new URL("../tools/store.mjs", import.meta.url), path("tools/store.mjs"));
   const store = await import(pathToFileURL(path("tools/store.mjs")).href);
   const data = JSON.parse(readFileSync(new URL("../tools/example/data.json", import.meta.url), "utf8"));
