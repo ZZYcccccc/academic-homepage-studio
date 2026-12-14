@@ -1103,7 +1103,7 @@
       <div class="resource-toolbar-row">
         <label class="resource-search">${icon("search")}
           <input id="admin-resource-search" type="search" value="${escape(resourceQuery)}" aria-label="搜索资源"
-            placeholder="搜索名称、正文、分类或标签" autocomplete="off">
+            placeholder="搜索资源" title="搜索名称、正文、分类或标签" autocomplete="off">
         </label>
         <select id="admin-resource-order" aria-label="资源排序">
           <option value="">手动排序</option>
