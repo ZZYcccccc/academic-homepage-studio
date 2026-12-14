@@ -1,13 +1,14 @@
 // Build a public copy without evaluating the content scripts or walking the project tree.
 import { randomUUID } from "node:crypto";
 import { createReadStream, readFileSync } from "node:fs";
-import { open, stat, unlink } from "node:fs/promises";
+import { open, readFile, stat, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import zlib from "node:zlib";
 import { existing, fail, stringifyContent } from "./store.mjs";
 import ids from "../assets/resource-ids.js";
+import types from "../assets/resource-types.js";
 import { addSharePages } from "./share.mjs";
 
 const required = [
@@ -16,6 +17,7 @@ const required = [
   "assets/roboto.css", "assets/roboto-LICENSE.txt",
   "assets/social-icons.js", "assets/simple-icons-LICENSE.md",
   "assets/resource-types.js", "assets/markdown.css", "assets/marked.umd.js", "assets/marked-LICENSE.md",
+  "assets/math.js", "assets/katex/katex.min.js", "assets/katex/katex.min.css", "assets/katex/LICENSE.txt",
   "assets/pdf-reader.css", "assets/pdf-reader.js", "assets/pdf-search.js",
   "assets/pdfjs/pdf.min.js", "assets/pdfjs/pdf.worker.min.js", "assets/pdfjs/LICENSE.txt",
   "assets/pdfjs/cmaps.bin", "assets/pdfjs/standard_fonts.bin", "assets/pdfjs/wasm.bin"
@@ -192,8 +194,33 @@ async function buildZip(output, files) {
   return position + end.length;
 }
 
+// Browsers restrict fetch() between file: URLs. Keep the readable Markdown
+// attachments in the ZIP's data script so double-clicking index.html works.
+async function offlineNotes(files, data) {
+  if (data.profile.settings?.hidden?.includes("resources")) return;
+  const notes = Object.create(null);
+  for (const item of data.resources) {
+    if (item.kind || types.describe(item).type !== "markdown") continue;
+    const name = assetName(item.file);
+    if (!name || !files.has(name)) continue;
+    try {
+      const path = existing(name);
+      const info = await stat(path);
+      if (!info.isFile() || info.size > 256 * 1024) continue;
+      const bytes = await readFile(path);
+      files.set(name, bytes);
+      notes[item.file] = bytes.toString("utf8");
+    } catch { fail(400, "missing_asset"); }
+  }
+  const key = "content/resources.js";
+  if (Object.keys(notes).length) files.set(key, Buffer.concat([
+    files.get(key), Buffer.from("\n"), script({ offlineMarkdown: notes })
+  ]));
+}
+
 export async function exportSite(res, data, site) {
   const files = publicFiles(data, site);
+  await offlineNotes(files, data);
   // Finish all reads before sending status 200. Missing files yield a JSON error, not a partial ZIP.
   const path = join(tmpdir(), "homepage-" + randomUUID() + ".zip");
   const output = await open(path, "wx", 0o600);

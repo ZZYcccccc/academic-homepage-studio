@@ -95,7 +95,7 @@ const resources = [
       "zh": "按报告观点、支撑证据和现场讨论整理笔记，记录会后值得跟进的问题。"
     },
     "file": "assets/resources/seminar-notes.md",
-    "bytes": 1337
+    "bytes": 1616
   },
   {
     "id": "homepage-studio",

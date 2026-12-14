@@ -44,6 +44,7 @@ The site opens in **Modern** by default. In the top bar, choose the left layout 
 - **Research** groups published and working papers by year. Filter by author, keyword, year or status, then export the matching citations as BibTeX.
 - **Teaching and Students** organize courses, syllabi and student groups.
 - **Resources** combines search with category, type, format and tag filters. Match all or any selected tags. Visitors can open links, preview documents, code and media, read Markdown, copy the source or download files. Pinned resources appear first on this page only.
+- **[LaTeX math](docs/guide.en.md#latex-math)** renders offline in Markdown. Preview equations as you type and click any formula to copy its source.
 - **[Share a resource](docs/guide.en.md#share-a-resource)** by selecting its title and copying the page link or downloading a QR code. The link stays the same when you rename the entry, change its category or replace its file.
 - **[PDF reader](docs/guide.en.md#read-a-pdf)** opens in place with page navigation, highlighted search results, zoom, full screen and the original download. Closing it restores the filtered list.
 
@@ -75,7 +76,7 @@ The project code is available under the [MIT license](LICENSE). Authors retain t
 
 The reader uses [Mozilla PDF.js](https://github.com/mozilla/pdf.js) under Apache 2.0. See the [bundled notices](assets/pdfjs/LICENSE.txt) for the library, character maps, fonts and image decoders.
 
-Markdown uses the bundled [Marked](https://github.com/markedjs/marked) parser under the [MIT license](assets/marked-LICENSE.md). No separate installation is needed.
+The site bundles [Marked](https://github.com/markedjs/marked) ([MIT license](assets/marked-LICENSE.md)) for Markdown and [KaTeX](https://katex.org/) ([MIT license](assets/katex/LICENSE.txt)) for math.
 
 QR codes are generated locally with Kazuhiko Arase’s [QRCode for JavaScript](assets/qrcode-LICENSE.txt) under the MIT license.
 

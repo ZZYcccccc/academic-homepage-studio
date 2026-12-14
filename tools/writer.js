@@ -29,17 +29,31 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
     <div class="write-stage">
       <div class="write-sheet">
         <textarea class="write-title" rows="1" aria-label="标题" dir="auto" spellcheck="false"></textarea>
-        <div class="write-modes" role="group" aria-label="Markdown 视图" hidden>
-          <button data-write-view="source" aria-pressed="true">编辑</button>
-          <button data-write-view="preview" aria-pressed="false">排版预览</button>
+        <div class="write-toolbar" hidden>
+          <div class="write-modes" role="group" aria-label="Markdown 视图">
+            <button data-write-view="source" aria-pressed="true">编辑</button>
+            <button data-write-view="live" aria-pressed="false">实时预览</button>
+            <button data-write-view="preview" aria-pressed="false">排版预览</button>
+          </div>
+          <label class="write-insert">＋ 公式
+            <select aria-label="插入 LaTeX 公式" data-write-formula>
+              <option value="" disabled selected>插入 LaTeX 公式</option>
+              <option value="inline">行内公式　$…$</option>
+              <option value="display">独立公式　$$…$$</option>
+              <option value="matrix">矩阵</option>
+              <option value="aligned">多行对齐</option>
+            </select>
+          </label>
         </div>
-        <textarea class="write-body" aria-label="正文" dir="auto"></textarea>
-        <article class="markdown-body" tabindex="0" aria-label="排版预览" hidden></article>
+        <div class="write-canvas">
+          <textarea class="write-body" aria-label="正文" dir="auto"></textarea>
+          <article class="markdown-body" tabindex="0" aria-label="排版预览" hidden></article>
+        </div>
       </div>
       <aside id="write-panel" class="write-panel" aria-label="资料设置" hidden>
         <div class="write-row"><h2>资料设置</h2><button id="write-dismiss" aria-label="收起设置">${glyph("M5 5l14 14M5 19 19 5")}</button></div>
         <div class="write-row write-format">
-          <label class="write-pin"><input id="write-markdown" type="checkbox">Markdown 排版</label>
+          <label class="write-pin"><input id="write-markdown" type="checkbox"><span>Markdown 排版<small>支持 LaTeX 公式</small></span></label>
           <button id="write-copy" type="button" aria-live="polite">复制全文</button>
         </div>
         <div class="write-category">
@@ -92,7 +106,7 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
   const keywords = $("#write-keys");
   const formatted = $("#write-markdown");
   const copy = $("#write-copy");
-  let previewing = false;
+  let view = "source", previewTimer;
   const pinned = $("#write-pinned");
   const desc = $("#write-desc");
   const sizeMenu = $("#write-type");
@@ -127,39 +141,90 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
       }
     };
     titles[code].oninput = resizeTitle;
+    bodies[code].onscroll = () => {
+      if (lang === code && view === "live") syncPreview();
+    };
+    const insert = sheets[code].querySelector("[data-write-formula]");
+    insert.onchange = () => {
+      insertFormula(insert.value);
+      insert.value = "";
+    };
   }
   function resizeTitle() {
     const title = titles[lang];
     title.style.height = "auto";
     title.style.height = title.scrollHeight + "px";
   }
-  function viewMode(show) {
-    previewing = formatted.checked && show;
+  function insertFormula(kind) {
+    const field = bodies[lang];
+    const start = field.selectionStart, end = field.selectionEnd;
+    const selection = field.value.slice(start, end);
+    const samples = {
+      inline: "x^2",
+      display: "E = mc^2",
+      matrix: String.raw`\begin{bmatrix}
+  a & b \\
+  c & d
+\end{bmatrix}`,
+      aligned: String.raw`\begin{aligned}
+  f(x) &= x^2 + 2x + 1 \\
+       &= (x+1)^2
+\end{aligned}`
+    };
+    const formula = selection || samples[kind];
+    const inline = kind === "inline";
+    const before = inline ? "$" : (start && field.value[start - 1] !== "\n" ? "\n" : "") + "$$\n";
+    const after = inline ? "$" : "\n$$" + (field.value[end] === "\n" ? "" : "\n");
+    field.focus({ preventScroll: true });
+    // Native text insertion keeps the user's undo history where supported.
+    if (!document.execCommand?.("insertText", false, before + formula + after)) {
+      field.setRangeText(before + formula + after, start, end);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    field.setSelectionRange(start + before.length, start + before.length + formula.length);
+  }
+  function syncPreview() {
+    const field = bodies[lang];
+    const article = sheets[lang].querySelector("article");
+    const range = field.scrollHeight - field.clientHeight;
+    const progress = range > 0 ? field.scrollTop / range : field.selectionStart / (field.value.length || 1);
+    article.scrollTop = progress * (article.scrollHeight - article.clientHeight);
+  }
+  function renderPreview() {
+    const article = sheets[lang].querySelector("article");
+    const text = bodies[lang].value;
+    article.classList.toggle("write-empty", !text);
+    article.replaceChildren(text ? resourceTypes.markdown(text, { language: "zh", editing: true })
+      : "行内公式用 $x^2$，独立公式用 $$E = mc^2$$。");
+    if (view === "live") syncPreview();
+    else article.scrollTop = 0;
+  }
+  function viewMode(next) {
+    clearTimeout(previewTimer);
+    view = formatted.checked ? next : "source";
     const sheet = sheets[lang];
+    sheet.dataset.view = view;
     $(".write-kind").textContent = formatted.checked ? "Markdown" : "纯文本";
-    sheet.querySelector(".write-modes").hidden = !formatted.checked;
+    sheet.querySelector(".write-toolbar").hidden = !formatted.checked;
+    sheet.querySelector(".write-insert").hidden = view === "preview";
     for (const option of sheet.querySelectorAll("[data-write-view]")) {
-      option.setAttribute("aria-pressed", String((option.dataset.writeView === "preview") === previewing));
+      option.setAttribute("aria-pressed", String(option.dataset.writeView === view));
     }
-    bodies[lang].hidden = previewing;
-    const article = sheet.querySelector("article");
-    article.hidden = !previewing;
-    if (previewing) {
-      const text = bodies[lang].value;
-      article.replaceChildren(text ? resourceTypes.markdown(text) : bodies[lang].placeholder);
-      article.scrollTop = 0;
-    }
+    bodies[lang].hidden = view === "preview";
+    sheet.querySelector("article").hidden = view === "source";
+    resizeTitle();
+    if (view !== "source") renderPreview();
   }
   function focusBody() {
-    (previewing ? sheets[lang].querySelector("article") : bodies[lang]).focus({ preventScroll: true });
+    (view === "preview" ? sheets[lang].querySelector("article") : bodies[lang]).focus({ preventScroll: true });
   }
   for (const button of dialog.querySelectorAll("[data-write-view]")) {
     button.onclick = () => {
-      viewMode(button.dataset.writeView === "preview");
+      viewMode(button.dataset.writeView);
       focusBody();
     };
   }
-  formatted.onchange = () => viewMode(false);
+  formatted.onchange = () => viewMode("live");
   copy.onclick = async () => {
     const text = bodies[lang].value;
     copy.textContent = !text ? "正文为空" : await resourceTypes.copy(text) ? "已复制" : "复制失败";
@@ -184,9 +249,8 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
       bodies[name].id = active ? "write-body" : "";
     }
     desc.value = descriptions[code];
-    viewMode(previewing);
+    viewMode(view);
     $("#write-desc-label").textContent = code === "en" ? "摘要 · English" : "摘要 · 中文";
-    resizeTitle();
     count();
   }
   function restore(record, newCategory, pendingTags, pendingText) {
@@ -198,7 +262,7 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
     }
     pinned.checked = record?.pinned === true;
     formatted.checked = record?.markdown === true;
-    previewing = false;
+    view = formatted.checked ? "live" : "source";
     picker.reset(record?.category, newCategory);
     tagPicker.reset(record?.tags, pendingTags, pendingText);
     keywords.value = record?.keywords || "";
@@ -262,7 +326,11 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
   }
   function syncTheme() { appearance(false); }
   function onInput(event) {
-    if (event.target === sizeMenu) return;
+    if (event.target === sizeMenu || event.target.matches("[data-write-formula]")) return;
+    if (event.target === bodies[lang] && view === "live") {
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(renderPreview, 110);
+    }
     editVersion++;
     $("#write-saved").hidden = true;
     if (event.target === desc) descriptions[lang] = desc.value;
@@ -282,7 +350,7 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
     for (const [field, label] of [["title", "标题"], ["text", "正文"]]) {
       if (Object.values(record[field]).some(value => value.trim())) continue;
       setOptions(false);
-      viewMode(false);
+      if (view === "preview") viewMode("source");
       warn("请填写" + label + "后再保存。");
       (field === "title" ? titles : bodies)[lang].focus();
       return;
@@ -335,6 +403,7 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
     if (changed && !cached && !confirm("浏览器无法暂存，退出会丢失未保存的内容。仍要退出吗？")) return;
     clearTimeout(countTimer);
     clearTimeout(feedbackTimer);
+    clearTimeout(previewTimer);
     window.removeEventListener("resize", layout);
     window.removeEventListener("beforeunload", guard);
     window.removeEventListener("pagehide", backup);
@@ -356,7 +425,7 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
     switchLanguage(option.dataset.writeLang);
     layout();
     if (controls.hidden) {
-      if (titles[lang].value || previewing) focusBody();
+      if (titles[lang].value || view === "preview") focusBody();
       else titles[lang].focus();
     }
   };

@@ -60,7 +60,7 @@ body:has(#writer[open]) { overflow: hidden; }
   color: var(--text); background: var(--wash);
 }
 #writer :focus-visible { outline: 2px solid var(--action); outline-offset: 1px; }
-#writer svg { width: 17px; height: 17px; }
+#writer button svg { width: 17px; height: 17px; }
 #writer .write-bar, #writer .write-foot, #writer .write-tools, #writer .write-row {
   display: flex; align-items: center; gap: 8px;
 }
@@ -88,8 +88,12 @@ body:has(#writer[open]) { overflow: hidden; }
   display: flex; flex-direction: column;
   margin: 0 auto; max-width: 804px;
   padding: clamp(36px,9vh,100px) clamp(22px,5vw,50px) 0;
+  container-type: inline-size;
 }
-#writer .write-sheet textarea {
+#writer .write-sheet[data-view="live"] { max-width: 1460px; padding-top: clamp(18px,5vh,54px); }
+#writer .write-canvas { flex: 1; min-height: 0; display: flex; }
+#writer .write-canvas > * { min-width: 0; }
+#writer .write-sheet :is(.write-title,.write-body) {
   border: 0; background: transparent; color: var(--text);
   outline: none; border-radius: 0; padding: 0; margin: 0;
   display: block; width: 100%; min-height: 0; resize: none;
@@ -108,17 +112,44 @@ body:has(#writer[open]) { overflow: hidden; }
 }
 #writer .write-sheet[lang="en"] .write-body { line-height: 1.72; }
 #writer .write-sheet [hidden] { display: none; }
-#writer .write-modes {
-  display: flex; align-self: start; gap: 4px; padding: 3px;
-  border-radius: 12px; margin-bottom: 15px; background: var(--wash);
-}
+#writer .write-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 15px; }
+#writer .write-modes { display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: var(--wash); }
 #writer .write-modes button { min-height: 30px; padding: 5px 12px; font-size: 13px; }
 #writer .write-modes [aria-pressed="true"] { background: var(--paper); box-shadow: 0 1px 4px #21212a21; }
+#writer .write-insert {
+  position: relative; padding: 8px 10px; color: var(--action);
+  font-size: 14px; font-weight: 500; border-radius: 10px; white-space: nowrap;
+}
+#writer .write-insert:hover { background: var(--wash); }
+#writer .write-insert:focus-within { outline: 2px solid var(--action); }
+#writer .write-insert select {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  opacity: 0; cursor: pointer; font-size: 16px;
+}
 #writer .markdown-body {
   flex: 1; min-height: 0; overflow-y: auto; padding-bottom: min(16vh,140px);
   font: 400 var(--body-size)/1.75 var(--body-font);
 }
+#writer .write-empty { color: var(--quiet); font-size: min(16px,var(--body-size)); }
+#writer [data-view="live"] .markdown-body {
+  border-left: 1px solid var(--edge); padding-left: 26px; margin-left: 24px;
+  scrollbar-width: thin; scrollbar-color: var(--edge) transparent;
+}
+@container (max-width: 680px) {
+  #writer [data-view="live"] .write-canvas { flex-direction: column; }
+  #writer [data-view="live"] .write-body { padding-bottom: 12px; scroll-padding-bottom: 12px; }
+  #writer [data-view="live"] .markdown-body {
+    border-left: 0; border-top: 1px solid var(--edge);
+    margin: 0; padding: 12px 0;
+  }
+}
+@container (max-width: 340px) {
+  #writer .write-toolbar { gap: 6px; }
+  #writer .write-modes button { padding-inline: 7px; }
+  #writer .write-insert { padding-inline: 6px; }
+}
 #writer .write-panel .write-format label { margin: 0; }
+#writer .write-format small { display: block; color: var(--quiet); font-size: 12px; }
 #writer #write-copy { color: var(--action); }
 #writer .write-sheet ::selection { color: var(--text); background: color-mix(in srgb, var(--action) 21%, var(--paper)); }
 #writer .write-foot {
@@ -202,8 +233,9 @@ body:has(#writer[open]) { overflow: hidden; }
   #writer .write-bar svg { width: 18px; height: 18px; }
 }
 @media(max-height: 535px) {
-  #writer .write-sheet { padding-top: 12px; }
+  #writer .write-sheet, #writer .write-sheet[data-view="live"] { padding-top: 12px; }
   #writer .write-sheet .write-title { font-size: 24px; margin-bottom: 6px; }
+  #writer .write-toolbar { margin-bottom: 7px; }
   #writer .write-foot .write-tools { display:none; }
   #writer .write-bar, #writer .write-foot { padding-block: 4px; }
   #writer .write-sheet .write-body { padding-bottom: 14px; }

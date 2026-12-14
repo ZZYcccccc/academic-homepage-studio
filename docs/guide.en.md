@@ -129,11 +129,30 @@ If another tab or a manual edit changed the files, the editor warns of a conflic
 
 1. Start the editor and choose **资源 → 添加资源 → 写纯文本** or [open the writer](http://127.0.0.1:4173/admin/#write). Enter a title and press Enter to start the body. Write in Chinese, English or both. A missing translation falls back to the available text.
 2. Use **专注** to hide the toolbars and Esc to return. The footer shows word and paragraph counts. Its font, size and theme controls affect only the writing view. Open **设置** to choose a category, add tags and keywords, write a summary or pin the piece.
-3. For Markdown, check **设置 → Markdown 排版**. Switch between **编辑** (Edit) and **排版预览** (Preview) to check headings, lists, tables and code blocks. **复制全文** (Copy text) copies the original body, including Markdown syntax.
+3. For Markdown, check **设置 → Markdown 排版**. **实时预览** (Live preview) shows your changes as you type. Choose **编辑** (Edit) for source only or **排版预览** (Preview) for the formatted page. **复制全文** (Copy text) preserves all Markdown syntax.
 4. The browser keeps a temporary draft for this project. Choose **添加资源 → 写纯文本** to resume a new piece. For a saved entry, choose **编辑纯文本** or **编辑 Markdown**. Clearing site data removes temporary drafts.
 5. Press **⌘S** or **Ctrl+S** to save locally. In [visitor view](http://127.0.0.1:4173/preview/#resources), choose **Read**. Readers can adjust the text size with the two **A** buttons, copy the source or download it as UTF-8 TXT. Markdown entries also offer an MD download on the reading page. The copy and downloads use the displayed language and preserve spacing and line breaks.
 
 Raw HTML and code display as text. Markdown images with web addresses appear as links and only load when opened. You can also [upload a Markdown file](#upload-a-file) and read it directly from the file list.
+
+### LaTeX math
+
+In the [writer](http://127.0.0.1:4173/admin/#write), enable **设置 → Markdown 排版**. Choose **＋ 公式** (Insert formula) or paste the example below into the body. Use `$...$` for inline math and `$$...$$` for a separate equation. In `aligned`, `&` marks the alignment point and `\\` starts a new row.
+
+```markdown
+The identity matrix is $I=\begin{pmatrix}1&0\\0&1\end{pmatrix}$.
+
+$$
+\begin{aligned}
+\int_0^1 x\,dx &= \lim_{n\to\infty}\sum_{k=1}^n \frac{k}{n^2} \\
+               &= \frac{1}{2}
+\end{aligned}
+$$
+```
+
+The preview flags syntax errors at the formula. Click a formula or focus it with Tab and press Enter or Space to copy its LaTeX including the dollar signs. Write currency as `\$25`. Plain text resources, inline code and code blocks keep dollar signs literal.
+
+The bundled KaTeX renderer handles math expressions in Markdown entries and uploaded `.md` files. It runs locally without network requests and does not compile complete TeX documents. To read offline, extract `homepage-site.zip` and open `index.html`. The export includes math fonts and a snapshot of each previewable Markdown attachment (up to 256 KiB per file). Export again after updating an attachment.
 
 ![The local writer with its language switch, text statistics and resource settings](images/text-writer.png)
 
@@ -173,7 +192,7 @@ The editor sets absolute URLs automatically for the configured personal site and
 
 The export includes the page, styles, scripts, project MIT license, visible section data, fonts, icons, their licenses and the local attachments used by public entries. External links stay intact. Keep local attachments under `assets/`. A missing public file prevents export. The archive excludes the editor, launchers, original example pack, backups, unused attachments and entries from hidden sections. Hiding a section preserves its local data. A shared attachment stays in the archive if any public entry links to it.
 
-The ZIP includes [Marked](../assets/marked-LICENSE.md), a local MIT-licensed Markdown parser. For manual deployment, copy the entire exported `assets/` folder, including `resource-types.js`, `markdown.css`, `marked.umd.js`, `marked-LICENSE.md`, the reader scripts and styles and the complete `pdfjs/` directory with its [notices](../assets/pdfjs/LICENSE.txt).
+For manual deployment, copy the entire exported `assets/` folder. Keep the Markdown scripts and styles, [Marked](../assets/marked-LICENSE.md), [KaTeX](../assets/katex/LICENSE.txt) and its fonts, the PDF reader and the complete `pdfjs/` directory with its [notices](../assets/pdfjs/LICENSE.txt).
 
 Allow enough temporary disk space for the archive. ZIP32 exports must be smaller than 4 GiB and contain fewer than 65,535 files.
 

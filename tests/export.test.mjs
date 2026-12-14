@@ -11,6 +11,7 @@ const shell = [
   "index.html", "site.js", "style.css", "LICENSE", "assets/avatar.svg", "assets/roboto.css",
   "assets/roboto-LICENSE.txt", "assets/social-icons.js", "assets/simple-icons-LICENSE.md",
   "assets/resource-types.js", "assets/markdown.css", "assets/marked.umd.js", "assets/marked-LICENSE.md",
+  "assets/math.js", "assets/katex/katex.min.js", "assets/katex/katex.min.css", "assets/katex/LICENSE.txt",
   "assets/pdf-reader.css", "assets/pdf-reader.js", "assets/pdf-search.js",
   "assets/pdfjs/pdf.min.js", "assets/pdfjs/pdf.worker.min.js", "assets/pdfjs/LICENSE.txt",
   "assets/pdfjs/cmaps.bin", "assets/pdfjs/standard_fonts.bin", "assets/pdfjs/wasm.bin"
@@ -68,6 +69,24 @@ function unpack(zip) {
   assert.equal(at, end);
   return files;
 }
+
+test("ZIP keeps a literal Markdown snapshot for offline viewing and preserves the original download", async t => {
+  const { root, data, res, exportSite, bytes } = await fixture(t);
+  data.publications = [];
+  const note = "# Math\n\n$E=mc^2$\n\n</script>\n\\alpha\n";
+  data.resources = [
+    { id: "notes", file: "assets/notes.download", filename: "notes.md" },
+    { id: "large", file: "assets/large.md" }
+  ];
+  writeFileSync(join(root, "assets/notes.download"), note);
+  writeFileSync(join(root, "assets/large.md"), "x".repeat(256 * 1024 + 1));
+  await exportSite(res, data);
+  const files = unpack(bytes());
+  assert.equal(files.get("assets/notes.download").toString(), note);
+  const source = files.get("content/resources.js").toString();
+  const snapshot = JSON.parse(source.split("const offlineMarkdown = ")[1].trim().slice(0, -1));
+  assert.deepEqual(snapshot, { "assets/notes.download": note });
+});
 
 test("export only shown sections and explicitly referenced files, including UTF-8 names", async t => {
   const { root, data, res, exportSite, bytes } = await fixture(t);

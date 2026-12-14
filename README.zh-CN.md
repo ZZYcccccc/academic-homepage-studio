@@ -44,6 +44,7 @@
 - **研究**将已发表论文和工作论文按年份分组。访客可以按作者、关键词、年份和发表状态筛选，并导出匹配论文的 BibTeX。
 - **教学与学生**按学校介绍课程和教学大纲，按组展示学生名单。
 - **资源**支持按分类、类型、格式和标签组合搜索。多选标签可选「同时包含」或「包含任一」。访客能打开链接，预览文档、代码和音视频，阅读 Markdown，复制原文或下载文件。置顶只影响资源页的排序。
+- **[LaTeX 数学公式](docs/guide.zh-CN.md#latex-数学公式)** 支持在 Markdown 中实时预览和离线阅读，点击公式即可复制源码。
 - **[分享资源](docs/guide.zh-CN.md#分享资源)** 时，点标题打开详情页，可复制分享链接或下载二维码。修改标题、调整分类或更换附件后，原链接和二维码仍然有效。
 - **[PDF 阅读器](docs/guide.zh-CN.md#在线阅读-pdf)** 支持跳页、全文搜索和高亮、缩放、全屏阅读及原件下载。关闭后保留列表筛选和阅读前的位置。
 
@@ -75,7 +76,7 @@
 
 阅读器基于 [Mozilla PDF.js](https://github.com/mozilla/pdf.js)，采用 Apache 2.0 许可。库、字符映射、字体和图像解码器的许可随[项目一同提供](assets/pdfjs/LICENSE.txt)。
 
-Markdown 排版使用本地自带的 [Marked](https://github.com/markedjs/marked) 解析器，采用 [MIT 许可](assets/marked-LICENSE.md)，无需另行安装。
+网站内置 [Marked](https://github.com/markedjs/marked)（[MIT 许可](assets/marked-LICENSE.md)）解析 Markdown，使用 [KaTeX](https://katex.org/)（[MIT 许可](assets/katex/LICENSE.txt)）排版数学公式。
 
 二维码由 Kazuhiko Arase 的 QRCode for JavaScript 在本地生成，采用 [MIT 许可](assets/qrcode-LICENSE.txt)。
 

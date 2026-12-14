@@ -24,6 +24,20 @@ Summarize the question and the speaker’s answer in one sentence.
 | 对应图表或幻灯片页码 / Figure, table, or slide number | |
 | 其他可能的解释 / Alternative explanations | |
 
+## 关键公式 / Key equation
+
+以 $f(x)=x^2$ 为例，把推导中的关键一步记下来。
+
+For $f(x)=x^2$, record the key step in the derivation.
+
+$$
+\begin{aligned}
+\int_0^1 x^2\,dx
+  &= \lim_{n\to\infty}\sum_{i=1}^{n}\frac{i^2}{n^3} \\
+  &= \frac{1}{3}
+\end{aligned}
+$$
+
 ## 现场问答 / Discussion
 
 - 我想问的问题 / My question

@@ -23,6 +23,7 @@ async function fixture(t) {
   const visit = ["assets/resource-ids.js", "assets/qrcode.js", "assets/qrcode-LICENSE.txt", "assets/share.js", "assets/share.css",
     "index.html","style.css","site.js","LICENSE","assets/avatar.svg","assets/roboto.css",
     "assets/roboto-LICENSE.txt","assets/social-icons.js","assets/simple-icons-LICENSE.md", "assets/resource-types.js", "assets/markdown.css", "assets/marked.umd.js", "assets/marked-LICENSE.md",
+    "assets/math.js", "assets/katex/katex.min.js", "assets/katex/katex.min.css", "assets/katex/LICENSE.txt",
   "assets/pdf-reader.css", "assets/pdf-reader.js", "assets/pdf-search.js",
   "assets/pdfjs/pdf.min.js", "assets/pdfjs/pdf.worker.min.js", "assets/pdfjs/LICENSE.txt",
   "assets/pdfjs/cmaps.bin", "assets/pdfjs/standard_fonts.bin", "assets/pdfjs/wasm.bin"];
