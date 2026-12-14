@@ -281,7 +281,7 @@ body:not(.expanded) .library .preview { display: none; }
 .library-list .entry[open] > summary::after { transform: rotate(45deg); margin-bottom: 4px; }
 .library-list .entry-content { padding: 0 20px 12px; }
 .library-list .entry-pin { background: var(--tint); border-radius: 6px; font-size: 12px; padding: 3px 6px; font-weight: 500; }
-.library-list .resource-icon {
+.library-list .resource-icon, .batch-list .resource-icon {
   display: grid; place-items: center; width: 40px; height: 42px; border-radius: 11px;
   color: var(--accent); background: color-mix(in srgb, currentColor 9%, var(--surface)); flex: none;
 }
@@ -289,6 +289,39 @@ body:not(.expanded) .library .preview { display: none; }
 .resource-icon:is([data-format="CSV"],[data-format="TSV"],[data-format^="XLS"]) { color: light-dark(#17825e,#61d9b5); }
 .resource-icon:is([data-format="PNG"],[data-format="JPG"],[data-format="JPEG"],[data-format="WEBP"],[data-format="GIF"]) { color: light-dark(#774ac7,#be99ff); }
 .resource-icon svg { width: 21px; height: 21px; }
+.category-summary { display: flex; align-items: center; flex: 1; gap: 12px; min-width: 0; }
+.category-summary .resource-icon {
+  display: block; text-align: center; line-height: 42px; white-space: nowrap;
+  text-overflow: ellipsis; overflow: hidden; font-size: 16px;
+}
+.category-summary .resource-icon svg { vertical-align: middle; }
+.category-count { font-size: 13px; white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tag-picker .tag-input input {
+  border: 1px solid var(--line); color: inherit; background: var(--control);
+  border-radius: 10px; padding: 10px 12px; font: inherit;
+}
+@media (max-width: 735px) { .tag-picker .tag-input input { font-size: 16px; } }
+.category-symbol { max-width: 320px; }
+.drag-grip {
+  flex: none; width: 12px; height: 18px; color: var(--muted); opacity: .7;
+  background: radial-gradient(circle, currentColor 1.25px, transparent 1.5px) 0 0 / 6px 6px;
+}
+summary[data-category-key] { cursor: grab; }
+summary[data-category-key].dragging { opacity: .45; }
+.library-list .entry.insert-before { box-shadow: inset 0 2px var(--accent); }
+.library-list .entry.insert-after { box-shadow: inset 0 -2px var(--accent); }
+.intro [data-batch-move] { color: var(--accent); padding: 4px 8px; margin: -6px -8px; font-size: 13px; min-height: 32px; }
+#batch-move form { gap: 12px; }
+#batch-move .check { display: flex; align-items: center; gap: 10px; }
+.batch-list {
+  max-height: min(45dvh, 420px); overflow-y: auto; overscroll-behavior: contain;
+  border: 1px solid var(--line); border-radius: 14px;
+}
+#batch-move .batch-list .check { padding: 12px; }
+.batch-list .check + .check { border-top: 1px solid var(--line); }
+.batch-list .check:hover, .batch-list .check:has(:checked) { background: var(--tint); }
+.batch-list .check > span { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.batch-list small { display: block; color: var(--muted); margin-top: 3px; font-size: 12px; font-weight: 400; }
 .library-list .empty { padding: 52px 14px; border-radius: inherit; background: var(--control); }
 .resource-edit { display: flex; gap: 24px; align-items: start; }
 .resource-edit > * { flex: 1; min-width: 0; }
@@ -375,6 +408,8 @@ body:not(.expanded) .library .preview { display: none; }
   .library-list .entry > summary { padding: 14px 12px; gap: 10px; }
   .library-list .entry-content { padding: 0 12px 8px; }
   .library-list .resource-icon { width: 34px; height: 38px; }
+  .category-summary { gap: 8px; }
+  .category-summary .resource-icon { line-height: 38px; }
   .library .intro { margin-bottom: 18px; }
   #github { padding: 16px; }
   #github-token, #github-repository { font-size: 16px; }

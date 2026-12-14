@@ -30,7 +30,7 @@ On any platform you can also run `node tools/launch.mjs` from the project folder
 
 1. Choose **保留现有资料** to replace the examples one at a time or **从空白开始** for a blank draft.
 2. Enter your name and affiliation. Preview the page in both languages and at phone or desktop width. When one translation is missing, the site shows the available text.
-3. In **资源** (Resources), open **添加资源** (Add resource) to upload a file or [write plain text](docs/guide.en.md#write-a-plain-text-resource). Use **管理分类** to [add, rename, reorder or delete categories](docs/guide.en.md#manage-resource-categories).
+3. In **资源** (Resources), choose **添加资源** to upload a file or [write plain text](docs/guide.en.md#write-a-plain-text-resource). Organize items by [category](docs/guide.en.md#manage-resource-categories) and add [tags](docs/guide.en.md#manage-resource-tags) across categories.
 4. Click **保存到本机** to save locally. Open **更多操作 → 访客视图** to check the saved version. The editor keeps backups of changed data files in `.homepage-backups/`.
 
 ![Local editor showing the profile form and a live preview](docs/images/editor.png)
@@ -43,7 +43,7 @@ The site opens in **Modern** by default. In the top bar, choose the left layout 
 - **News** lets you pin important posts above other blog articles and research updates. Each article has a shareable link.
 - **Research** groups published and working papers by year. Filter by author, keyword, year or status, then export the matching citations as BibTeX.
 - **Teaching and Students** organize courses, syllabi and student groups.
-- **Resources** lets visitors search titles and plain text, filter by category or format, preview files and download attachments. Readers can adjust text size or download a TXT copy. Pinned resources appear first on this page only.
+- **Resources** lets visitors combine search, category, format and tag filters. Select multiple tags to match all or any of them. Visitors can preview files, download attachments, adjust the text size or save plain text as TXT. Pinned items appear first on this page only.
 
 Try searching for `treatment` and selecting `2025` in the sample research page.
 

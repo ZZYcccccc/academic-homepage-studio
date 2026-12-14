@@ -1,14 +1,22 @@
 // 分类同时用于上传表单和资源页。左边是填入 category 的标识，右边是双语名称。
 // 访客只会看到有资源的分类。保留 other 供未分类的文件使用。
 const resourceCategories = {
-  cv: { en: "CV", zh: "个人简历" },
-  reading: { en: "Literature review", zh: "文献阅读" },
-  research: { en: "Research tools", zh: "研究工具" },
-  talks: { en: "Seminars", zh: "学术报告" },
+  cv: { en: "CV", zh: "个人简历", icon: "📄" },
+  reading: { en: "Literature review", zh: "文献阅读", icon: "📚" },
+  research: { en: "Research tools", zh: "研究工具", icon: "🔬" },
+  talks: { en: "Seminars", zh: "学术报告", icon: "🎙️" },
   data: { en: "Datasets", zh: "数据集" },
   code: { en: "Code", zh: "代码" },
   teaching: { en: "Teaching materials", zh: "教学资料" },
   other: { en: "Other", zh: "其他" }
+};
+
+// 标签可跨分类使用，资源中的 tags 数组引用以下标识。
+const resourceTags = {
+  example: { en: "Example", zh: "示例" },
+  template: { en: "Template", zh: "模板" },
+  notes: { en: "Notes", zh: "笔记" },
+  methods: { en: "Research methods", zh: "研究方法" }
 };
 
 // 资源页按此顺序展示。file 是相对于 index.html 的文件路径，filename 为可选的下载文件名。
@@ -17,6 +25,7 @@ const resources = [
   {
     id: "cv",
     category: "cv",
+    tags: ["example"],
     keywords: "个人简历 学术简历 CV curriculum vitae resume résumé",
     title: { en: "Curriculum Vitae (CV)", zh: "个人简历（CV）" },
     description: {
@@ -29,6 +38,7 @@ const resources = [
   {
     id: "literature-notes",
     category: "reading",
+    tags: ["template", "notes", "methods"],
     keywords: "论文 精读 表格 模板 Excel paper notes template",
     title: { en: "Literature review spreadsheet", zh: "文献阅读记录表" },
     description: {
@@ -41,6 +51,7 @@ const resources = [
   {
     id: "reproducibility-checklist",
     category: "research",
+    tags: ["methods"],
     keywords: "复现 数据 核对 Markdown replication research data",
     title: { en: "Reproducibility checklist", zh: "实证研究复现清单" },
     description: {
@@ -53,6 +64,7 @@ const resources = [
   {
     id: "seminar-notes",
     category: "talks",
+    tags: ["template", "notes"],
     keywords: "讲座 会议 记录 Markdown lecture talk",
     title: { en: "Seminar notes template", zh: "学术报告笔记模板" },
     description: {

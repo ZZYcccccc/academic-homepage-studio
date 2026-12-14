@@ -135,6 +135,10 @@ body:has(#writer[open]) { overflow: hidden; }
 #writer .write-panel .write-row { justify-content: space-between; margin-bottom: 20px; }
 #writer .write-panel label { display: grid; gap: 7px; color: var(--quiet); margin: 0 0 20px; }
 #writer .write-category { margin-bottom: 20px; }
+#writer .tag-picker {
+  margin-bottom: 20px; --accent: var(--action); --surface: var(--panel); --tint: var(--wash); --secondary: var(--quiet);
+}
+#writer .tag-label { color: var(--quiet); }
 #writer .write-category .write-row { margin: -7px 0 0; flex-wrap: wrap; }
 #writer .write-category label { margin: 0; }
 #writer .category-actions button { color: var(--action); padding-inline: 0; font-size: 13px; }

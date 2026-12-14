@@ -8,7 +8,7 @@ Use the other controls in the top bar to switch languages or toggle dark mode. T
 
 **Keep the full template for editing.** Make a working copy for your own content and use a separate folder for the published site. The exported `homepage-site.zip` contains only the files visitors need.
 
-[Start the editor](#start-the-editor) · [Make your first edit](#make-your-first-edit) · [Resource categories](#manage-resource-categories) · [Publish to GitHub](#publish-from-the-editor) · [Export a ZIP](#export-and-publish) · [Edit the files directly](#edit-the-files-directly)
+[Start the editor](#start-the-editor) · [Make your first edit](#make-your-first-edit) · [Categories](#manage-resource-categories) · [Tags](#manage-resource-tags) · [Publish to GitHub](#publish-from-the-editor) · [Export a ZIP](#export-and-publish) · [Edit the files directly](#edit-the-files-directly)
 
 ## Start the editor
 
@@ -22,6 +22,8 @@ Extract the full template to a folder you can write to. The editor requires [Nod
 
 The launcher tries to open the [editor](http://127.0.0.1:4173/admin/) in your default browser. **Keep the terminal window open.** Starting the same project again reuses its running editor. If another program occupies port 4173, the launcher tries nearby ports. Use the addresses printed in the terminal if they differ from the links in this guide.
 
+If an older editor is running, save your work, stop it with **Ctrl+C**, start the updated editor and reload the page. Existing resources work without changes.
+
 You can also run `node tools/launch.mjs` in the project folder. To open the browser yourself, run `node tools/editor.mjs` and follow the printed link. Addresses beginning with `127.0.0.1` work only on the computer running the editor. Press **Ctrl+C** in the terminal when you finish.
 
 ## Make your first edit
@@ -30,7 +32,7 @@ The management interface is in Chinese. The controls below are listed by their o
 
 1. Open **个人资料** (Profile). Choose **保留现有资料** (Keep existing content) to replace the examples one by one, or **从空白开始** (Start from scratch) for a blank draft. Opening the editor leaves your files unchanged. The browser remembers your choice for this project. Switching browsers or addresses, or clearing browser data, may bring the prompt back.
 2. Enter your name under **姓名** in at least one language. For bilingual fields, the site uses the available text when the other language is empty. Supply both versions if you want a translation.
-3. Check the live preview on the right. In **资源** (Resources), **资源分类** (Categories) and on narrow screens, select **预览** (Preview) to open it. Try **中** and **EN**, the desktop and phone icons, and both layouts in the preview. Save changes to the form before closing or reloading the tab to keep your edits and attachments.
+3. Check the live preview on the right. On narrow screens or when editing resources, categories or tags, choose **预览** (Preview) to open it. Try **中** and **EN**, the desktop and phone icons, and both layouts. Save the form before closing or reloading the tab to keep your edits and attachments.
 4. Select **保存到本机** (Save locally) to write changes to your working copy. Open **更多操作** (More actions) at the top right and choose **访客视图** ([Visitor view](http://127.0.0.1:4173/preview/)) to check the saved site and test downloads. To discard changes since your last save, choose **撤销修改** (Discard changes) from the same menu.
 5. When ready, [publish from the editor](#publish-from-the-editor) or [export a ZIP](#export-and-publish) for manual upload.
 
@@ -46,29 +48,40 @@ The management interface is in Chinese. The controls below are listed by their o
 | 研究 · Research | Manage published papers and working papers, including PDF attachments. |
 | 教学 · Teaching and 学生 · Students | Group courses and syllabi by institution. Organize students by degree or project. |
 | 资源 · Resources | Choose **添加资源** (Add resource), then **写纯文本** ([Write text](#write-a-plain-text-resource)) or **上传文件** (Upload file). Pinning a resource moves it to the top of the Resources page only. |
-| 资源分类 · Categories | [Create, rename, reorder or delete categories](#manage-resource-categories) for files and plain text. Visitors see only categories that contain resources. |
+| 资源分类 · Categories | [Organize categories and move resources in bulk](#manage-resource-categories). |
+| 资源标签 · Tags | [Manage bilingual tags and filter resources](#manage-resource-tags). |
 | 网站设置 · Site settings | Set the initial language, theme, footer date, visible pages and paper search options. Visitors' own language and theme choices take precedence when browser storage is available. |
 
 ### Upload a file
 
 1. Choose **资源 → 添加资源 → 上传文件**. Drop one file into the upload area or click to select it. The resource name defaults to the filename without its extension. Where available, check the image, PDF or text preview.
-2. Select a category. Open **更多选项** (More options) for the English name, descriptions, keywords and **置顶这份资源** (Pin this resource). Choose **保存到本机** to save.
+2. Select a category and add any tags. Open **更多选项** (More options) for the English name, descriptions, keywords and **置顶这份资源** (Pin this resource). Choose **保存到本机** to save.
 
 To update your CV, replace the PDF under **个人简历（CV）** or add one in the **个人简历** category. Update your homepage history separately.
 
 ### Manage resource categories
 
-- **Add a category while editing.** Beside **资源分类**, choose **添加分类** (Add category). Enter a name in Chinese, English or both. Choose **添加并选用** (Add and select), then save the resource to reuse the category elsewhere.
-- **Edit the list.** Open **资源 → 管理分类** (Manage categories). Add a category or expand an existing one to change its name or move it up or down. Choose **保存到本机** to save the list.
-- **Delete a category.** Choose **删除分类** (Delete category), select a category and review the number of affected items. Confirm to move its files and text to **其他** (Other). All content stays intact. This default category cannot be deleted.
+Each resource belongs to one category. When editing a file or plain text, choose **添加分类** (Add category) beside **资源分类**. Enter a name in Chinese, English or both, choose **添加并选用** (Add and select), then save the resource.
 
-Changes in the management form take effect when you choose **保存到本机**. Until then, **更多操作 → 撤销修改** discards all unsaved edits. In the quick upload dialog and the writer's **设置** (Settings), confirming deletion of a saved category updates the local project immediately. Your open file or text draft stays in the form.
+- Open **资源 → 管理分类** (Manage categories) to see live resource counts. Expand a category to rename it, pick an icon or enter an emoji or short text. Drag categories or use **上移** (Move up) and **下移** (Move down) to reorder them.
+- **合并分类** (Merge categories) moves all items to the destination and removes the source category. **删除分类** (Delete category) defaults to **其他** (Other) as the destination. You can choose a different category. Review the count and destination before confirming. Files, text and tags stay intact. You cannot delete Other or merge it into another category.
+- To move selected resources, choose **资源 → 批量移动** (Bulk move), check the items, select the destination and choose **移动** (Move).
+
+In the management form, choose **保存到本机** to save. Until then, **更多操作 → 撤销修改** discards all unsaved edits. In quick upload and the writer’s **设置** (Settings), confirming deletion of a saved category updates the local project immediately and keeps the current draft open.
+
+### Manage resource tags
+
+A resource can have multiple tags, such as “Statistics” and “Beginner”. In **标签** (Tags), type a name and press Enter or select a suggestion. You can do this while editing a file or text entry, in quick upload or in the writer’s **设置**. Click × on a selected tag to remove it from that item only. Keywords remain searchable and do not automatically become tags.
+
+Open **资源 → 管理标签** (Manage tags) to see how many resources use each tag. Expand a tag to edit its Chinese and English names, merge it or delete it. Renaming keeps the tag on the same resources. Merging applies the destination tag to all affected items. Deleting a tag removes it from all items and leaves the resources intact. Choose **保存到本机** to save.
+
+Visitors can click tags in the filters or on a resource and combine them with a category, format and search terms. Selecting multiple tags defaults to **Match all**. Choose **Match any** to include items with at least one selected tag. **Clear tags** keeps the other filters.
 
 ### Start over or restore the examples
 
 Under **网站设置 → 模板与资料** (Site settings → Template and content), either action replaces your current draft. **Save any edits you want to keep first.**
 
-- **清空资料草稿** (Clear draft) clears personal details, links, history and section entries. It restores the default grayscale avatar and keeps your site settings and resource categories. Enter a name before saving.
+- **清空资料草稿** (Clear draft) clears personal details, links, history and section entries. It restores the default grayscale avatar and keeps your site settings, resource categories and tags. Enter a name before saving.
 - **恢复示例** (Restore examples) loads the original bilingual data, settings and four attachments, including the sample CV, from [tools/example/](../tools/example/). Keep this folder intact. To recover your own earlier content, use a local backup.
 
 Review the draft and choose **保存到本机** to apply it or **更多操作 → 撤销修改** to return to the last saved version.
@@ -84,7 +97,7 @@ If another tab or a manual edit changed the files, the editor warns of a conflic
 ### Write a plain text resource
 
 1. Start the editor and choose **资源 → 添加资源 → 写纯文本** or [open the writer](http://127.0.0.1:4173/admin/#write). Enter a title and press Enter to start the body. Write in Chinese, English or both. A missing translation falls back to the available text.
-2. Use **专注** to hide the toolbars and Esc to bring them back. The footer shows a live count. Its font, size and theme controls affect only the writing view. Open **设置** to choose a category, add keywords or a summary, or pin the piece.
+2. Use **专注** to hide the toolbars and Esc to bring them back. The footer shows a live count. Its font, size and theme controls affect only the writing view. Open **设置** to choose a category, add tags and keywords, write a summary or pin the piece.
 3. The browser keeps a temporary draft for the current project. Return to **添加资源 → 写纯文本** for an unfinished new piece or expand a saved entry and choose **编辑纯文本**. Clearing site data removes temporary drafts.
 4. Press **⌘S** or **Ctrl+S** to save this piece to the project. Check it in [visitor view](http://127.0.0.1:4173/preview/#resources) before publishing. Readers can use the small and large **A** buttons to change the text size, share a link ending in `#resources/ID` or download the displayed body as a UTF-8 .txt file. Paragraphs and spacing are preserved.
 
@@ -141,7 +154,7 @@ You can skip this section if you use the management interface. In your working c
 | [content.js](../content.js) | `profile`, `experience`, `education`, `socialLinks`, `teaching` and `studentGroups` |
 | [content/news.js](../content/news.js) | `newsItems` for blog posts and research updates |
 | [content/publications.js](../content/publications.js) | `publications` for papers and `paperSearch` for search options |
-| [content/resources.js](../content/resources.js) | `resourceCategories` and `resources` for files and plain text |
+| [content/resources.js](../content/resources.js) | `resourceCategories`, optional `resourceTags`, and `resources` for files and plain text |
 
 ### Profile, history and teaching
 
@@ -163,11 +176,13 @@ Give each post a unique `id` and keep it stable so shared links continue to work
 
 Pinned resources appear first. Each group keeps its file order. Set `file` to a path relative to `index.html`. Optional fields include `filename` for the suggested download name, `bytes` for the displayed size and `keywords` for search. When retiring an item manually, check whether any other entry uses the attachment before removing it from the working and published folders.
 
-Define category labels in `resourceCategories`. Set each item's `category` to a matching key such as `"cv"`. Start a key with a lowercase English letter and use only lowercase letters, digits, underscores and hyphens. Keep `other` for missing or unrecognized categories. Uploaders can choose any category. Visitors see only categories with resources.
+Define category labels in `resourceCategories`. Set each item's `category` to a matching key such as `"cv"`. Start a key with a lowercase English letter and use only lowercase letters, digits, underscores and hyphens. Keep `other` for missing or unrecognized categories. Uploaders can choose any category. Visitors see only categories with resources. Each category may include an `icon`, such as `icon: "📚"`. Use at most 24 UTF-16 code units.
+
+Tags are optional. If the file has no tag list yet, you can add `const resourceTags = { "tag-demo": { zh: "入门", en: "Beginner" } };` and give an item `tags: ["tag-demo"]`. Use each ID at most once per item. To rename a tag, change its labels and keep its ID. Only tags used by public resources are exported.
 
 On the [Resources page](http://127.0.0.1:4173/preview/#resources), Modern shows categories and item counts in a sidebar on desktop and a dropdown on phones. The format menu appears when there are multiple formats. Classic uses category and format dropdowns at all sizes. Switching layouts keeps your filters and search.
 
-Search covers English and Chinese titles, plain text bodies, descriptions, category labels, formats, filenames and keywords. It skips the text inside attachments. Try `文献 Excel` with the samples. Every space-separated term must match. The **×** clears the query and keeps the filters. **Reset filters** restores the full list.
+Search covers English and Chinese titles, plain text bodies, descriptions, category labels, tags, formats, filenames and keywords. It skips the text inside attachments. Try `文献 Excel` with the samples. Every space-separated term must match. The **×** clears the query and keeps the filters. **Reset filters** restores the full list.
 
 Use **Preview** in visitor view or on the published site to open PDFs and images (PNG, JPEG, GIF and WebP) hosted on your site. You can also preview TXT, MD, CSV and TSV files up to 256 KiB. When you open `index.html` directly, only images support inline preview. You can still download the files.
 

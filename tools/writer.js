@@ -1,5 +1,5 @@
 // Only loaded by the local editor. A draft is never part of the site until explicitly saved.
-function openTextWriter({ item, categories, removal, project, onSave, onDraft }) {
+function openTextWriter({ item, categories, tags, removal, project, onSave, onDraft }) {
   if (document.querySelector("#writer")) return;
   const dialog = document.createElement("dialog");
   dialog.id = "writer";
@@ -43,6 +43,7 @@ function openTextWriter({ item, categories, removal, project, onSave, onDraft })
           </div>
           <select id="write-category"></select>
         </div>
+        <div id="write-tags"></div>
         <label>关键词<input id="write-keys" type="text" autocomplete="off" placeholder="例如 Python、统计学"></label>
         <label><span id="write-desc-label">摘要</span><textarea id="write-desc" rows="4" placeholder="留空时使用正文开头"></textarea></label>
         <label class="write-pin"><input id="write-pinned" type="checkbox">置顶这份资源</label>
@@ -76,6 +77,9 @@ function openTextWriter({ item, categories, removal, project, onSave, onDraft })
   const saveButton = $("#write-save");
   const cat = $("#write-category");
   const picker = resourceCategoryPicker(cat, $("#write-add-category"), categories, removal);
+  const tagPicker = resourceTagPicker($("#write-tags"), tags, item?.tags, () => {
+    $("#write-tags").dispatchEvent(new Event("input", { bubbles: true }));
+  });
   const keywords = $("#write-keys");
   const pinned = $("#write-pinned");
   const desc = $("#write-desc");
@@ -140,7 +144,7 @@ function openTextWriter({ item, categories, removal, project, onSave, onDraft })
     resizeTitle();
     count();
   }
-  function restore(record, newCategory) {
+  function restore(record, newCategory, pendingTags, pendingText) {
     for (const code of ["zh", "en"]) {
       titles[code].value = record?.title?.[code] || "";
       bodies[code].value = record?.text?.[code] || "";
@@ -149,11 +153,13 @@ function openTextWriter({ item, categories, removal, project, onSave, onDraft })
     }
     pinned.checked = record?.pinned === true;
     picker.reset(record?.category, newCategory);
+    tagPicker.reset(record?.tags, pendingTags, pendingText);
     keywords.value = record?.keywords || "";
   }
   function read() {
     const values = pair => ({ zh: pair.zh.value, en: pair.en.value });
-    return { id, kind: "text", title: values(titles), text: values(bodies),
+    const ids = tagPicker.ids();
+    return { id, kind: "text", title: values(titles), text: values(bodies), ...(ids.length ? { tags: ids } : {}),
       description: { ...descriptions }, category: cat.value, keywords: keywords.value, pinned: pinned.checked };
   }
   function setState(text, state = "") {
@@ -164,7 +170,11 @@ function openTextWriter({ item, categories, removal, project, onSave, onDraft })
     clearTimeout(timer);
     if (!changed || cached) return;
     try {
-      localStorage.setItem(key, JSON.stringify({ record: read(), lang, newCategory: picker.newCategory() }));
+      const pendingTags = Object.fromEntries(Object.entries(tagPicker.labels())
+        .filter(([id]) => !Object.hasOwn(removal.saved.resourceTags, id)));
+      const baseLabels = base && { category: base.category || "other", tags: base.tags || [] };
+      localStorage.setItem(key, JSON.stringify({ record: read(), lang, baseLabels, newCategory: picker.newCategory(),
+        pendingTags, pendingText: tagPicker.pendingText() }));
       cached = true;
       setState("草稿已暂存于此浏览器", "draft");
     } catch {
@@ -219,6 +229,7 @@ function openTextWriter({ item, categories, removal, project, onSave, onDraft })
   }
   async function save() {
     if (saving) return;
+    tagPicker.commit();
     const record = read();
     for (const [field, label] of [["title", "标题"], ["text", "正文"]]) {
       if (Object.values(record[field]).some(value => value.trim())) continue;
@@ -238,7 +249,7 @@ function openTextWriter({ item, categories, removal, project, onSave, onDraft })
     $("#write-saved").hidden = true;
     setState("正在保存…");
     try {
-      await onSave(record, lang, picker.newCategory());
+      await onSave(record, lang, picker.newCategory(), tagPicker.labels());
       clearCache();
       key = prefix + "entry." + id;
       base = record;
@@ -345,7 +356,24 @@ function openTextWriter({ item, categories, removal, project, onSave, onDraft })
   const recovery = load(key);
   const restored = recovery?.record?.kind === "text";
   const source = restored ? recovery.record : item;
-  restore(source, restored ? recovery.newCategory : undefined);
+  if (restored && item) {
+    // The manager may have moved the resource or merged tags while the draft was closed.
+    const previous = recovery.baseLabels;
+    if (!recovery.newCategory && (source.category === previous?.category || !Object.hasOwn(categories, source.category))) {
+      source.category = item.category;
+    }
+    const selected = source.tags || [];
+    const current = item.tags || [];
+    if (previous) {
+      // Replay only the writer's additions and removals on the current assignments.
+      source.tags = current.filter(id => !previous.tags.includes(id) || selected.includes(id));
+      source.tags.push(...selected.filter(id => !previous.tags.includes(id) || recovery.pendingTags?.[id]));
+    } else if (!recovery.pendingTags || selected.some(id => !Object.hasOwn(tags, id) && !recovery.pendingTags[id])) {
+      // Older drafts lack a baseline. Keep current tags if the draft predates tags or has stale IDs.
+      source.tags = [...current, ...selected];
+    }
+  }
+  restore(source, restored ? recovery.newCategory : undefined, recovery?.pendingTags, recovery?.pendingText);
   changed = cached = restored;
   setState(restored ? "已恢复浏览器草稿" : item ? "已打开本机资料" : "新建纯文本", restored ? "draft" : "");
   appearance(false);

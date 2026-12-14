@@ -49,10 +49,10 @@ body:has(.editor[open]) { overflow: hidden; }
 .editor::backdrop { background: #10141b55; }
 .editor h2 { border: none; font-size: 24px; font-weight: 630; margin: 0 0 4px; padding: 0; letter-spacing: -.025em; }
 .editor p { color: var(--secondary); }
-#category-dialog { width: min(420px, 100% - 24px); padding: clamp(18px, 4vw, 24px); }
-#category-dialog h2 { font-size: 20px; }
-#category-dialog .delete-category { background: #bd2835; color: white; }
-#category-dialog .delete-category:disabled { cursor: default; }
+:is(#category-dialog, #tag-dialog) { width: min(420px, 100% - 24px); padding: clamp(18px, 4vw, 24px); }
+:is(#category-dialog, #tag-dialog) h2 { font-size: 20px; overflow-wrap: anywhere; }
+:is(#category-dialog, #tag-dialog) .delete-category { background: #bd2835; color: white; }
+:is(#category-dialog, #tag-dialog) button:disabled { cursor: default; }
 .category-actions { display: inline-flex; align-items: center; gap: 12px; white-space: nowrap; }
 .editor form, .editor-row, .editor #translation { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
 .editor-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -103,6 +103,27 @@ body:has(.editor[open]) { overflow: hidden; }
 .editor button[type="submit"] { background: var(--accent); color: var(--surface); }
 .editor button[type="submit"]:hover { filter: brightness(1.07); }
 .editor button:disabled { opacity: .55; cursor: wait; }
+
+/* All three local editors use the same tag field. */
+.tag-picker { display: grid; gap: 7px; grid-template-columns: minmax(0,1fr); min-width: 0; }
+.tag-label { font-weight: 500; }
+.tag-input { display: flex; align-items: center; gap: 8px; }
+.tag-input input { min-width: 0; flex: 1; }
+.editor .tag-input input[type="text"] { margin: 0; }
+.tag-selected, .tag-suggestions { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag-selected:empty, .tag-suggestions:empty { display: none; }
+.tag-picker button, #writer .tag-picker button {
+  display: inline-flex; align-items: center; color: var(--accent); font: inherit; font-size: 13px;
+  border-radius: 16px; padding: 5px 11px; min-height: 30px; max-width: 100%; white-space: normal;
+  line-height: 1.4; overflow-wrap: anywhere; background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+.tag-suggestions button, #writer .tag-suggestions button { color: var(--secondary); background: var(--tint); }
+.tag-picker .tag-add, #writer .tag-add { flex: none; padding: 7px 4px; background: transparent; }
+.tag-picker button:enabled:hover { color: var(--accent); background: var(--tint); }
+.tag-picker .tag-add:disabled { cursor: default; opacity: .5; }
+@media (pointer: coarse) {
+  .tag-picker button, #writer .tag-picker button { min-height: 40px; min-width: 44px; }
+}
 @media (max-width: 540px) {
   .editor-row { grid-template-columns: minmax(0, 1fr); }
   .editor :is(input:not([type="checkbox"],[type="file"]), select, textarea) { font-size: 16px; }

@@ -36,14 +36,15 @@ function script(fields) {
     `const ${key} = ${stringifyContent(value)};\n`).join("\n"));
 }
 
+const languages = value => value && { zh: value.zh, en: value.en };
+
 // Text lives in the content script. Readers generate the download in their
 // selected language, so no attachment or local writer state needs publishing.
 function publicResource(item) {
   if (item.kind !== "text") return item;
-  const { kind, id, title, text, description, category, keywords, pinned } = item;
-  const languages = value => value && { zh: value.zh, en: value.en };
+  const { kind, id, title, text, description, category, tags, keywords, pinned } = item;
   return { kind, id, title: languages(title), text: languages(text), description: languages(description),
-    category, keywords, pinned };
+    category, tags, keywords, pinned };
 }
 
 export function publicFiles(data) {
@@ -60,12 +61,19 @@ export function publicFiles(data) {
   const resourceCategories = Object.fromEntries(
     Object.entries(data.resourceCategories).filter(([key]) => used.has(key))
   );
+  const resourceData = { resourceCategories };
+  const usedTags = new Set(resources.flatMap(item => item.tags || []));
+  if (usedTags.size) {
+    resourceData.resourceTags = Object.fromEntries(Object.entries(data.resourceTags)
+      .filter(([id]) => usedTags.has(id)).map(([id, label]) => [id, languages(label)]));
+  }
+  resourceData.resources = resources;
   const files = new Map([
     [".nojekyll", Buffer.alloc(0)],
     ["content.js", script({ profile, education, experience, socialLinks, teaching, studentGroups })],
     ["content/news.js", script({ newsItems })],
     ["content/publications.js", script({ paperSearch, publications })],
-    ["content/resources.js", script({ resourceCategories, resources })]
+    ["content/resources.js", script(resourceData)]
   ]);
   for (const name of required) files.set(name, null);
   const include = link => {

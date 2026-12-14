@@ -11,7 +11,7 @@ const scripts = {
   "content.js": ["profile", "education", "experience", "socialLinks", "teaching", "studentGroups"],
   "content/publications.js": ["paperSearch", "publications"],
   "content/news.js": ["newsItems"],
-  "content/resources.js": ["resourceCategories", "resources"]
+  "content/resources.js": ["resourceCategories", "resourceTags", "resources"]
 };
 const keys = Object.values(scripts).flat();
 
@@ -65,6 +65,32 @@ const pair = (value, test = string) => record(value) && (test(value.zh) || test(
   && [value.zh, value.en].every(v => v === undefined || test(v));
 const filledPair = value => pair(value) && Boolean(value.zh?.trim() || value.en?.trim());
 
+function validateResourceLabels(categories, tags) {
+  function clean(text, limit) {
+    requireData(string(text) && text.trim().length <= limit && !/[\p{Cc}\u2028\u2029]/u.test(text));
+    return text.trim();
+  }
+  requireData(pair(categories.other) && record(tags));
+  for (const label of Object.values(categories)) {
+    requireData(pair(label));
+    if (label.icon !== undefined) label.icon = clean(label.icon, 24);
+  }
+
+  // Either language can identify a tag. Both names may point to the same ID.
+  const seen = new Map();
+  for (const [id, label] of Object.entries(tags)) {
+    requireData(/^[a-z][a-z0-9_-]{0,63}$/.test(id) && id !== "constructor" && id !== "prototype" && filledPair(label));
+    for (const lang of ["zh", "en"]) {
+      if (label[lang] === undefined) continue;
+      label[lang] = clean(label[lang], 64);
+      if (!label[lang]) continue;
+      const name = label[lang].normalize("NFKC").trim().toLowerCase();
+      requireData(!seen.has(name) || seen.get(name) === id);
+      seen.set(name, id);
+    }
+  }
+}
+
 function link(value, mode = "relative") {
   if (value === undefined || value === "") return;
   if (!string(value) || /[\\\x00-\x1f\x7f]/.test(value)) fail(400, "invalid_url");
@@ -81,7 +107,7 @@ function link(value, mode = "relative") {
 
 function validate(data) {
   const { profile, education, experience, socialLinks, teaching, studentGroups,
-    publications, paperSearch, newsItems, resourceCategories, resources } = data;
+    publications, paperSearch, newsItems, resourceCategories, resourceTags = {}, resources } = data;
   requireData([profile, socialLinks, paperSearch, resourceCategories].every(record)
     && [education, experience, teaching, studentGroups, publications, newsItems, resources].every(records));
   requireData(pair(profile.name) && pair(profile.bio, strings));
@@ -128,10 +154,12 @@ function validate(data) {
     ids.add(id);
     link(article.url, "news");
   }
-  requireData(pair(resourceCategories.other) && Object.values(resourceCategories).every(label => pair(label)));
+  validateResourceLabels(resourceCategories, resourceTags);
   // Only written resources require a stable route. Keep older files without IDs valid.
   const resourceIds = new Set(resources.filter(item => item.kind !== "text").map(item => item.id));
   for (const item of resources) {
+    requireData(item.tags === undefined || (strings(item.tags) && new Set(item.tags).size === item.tags.length
+      && item.tags.every(id => Object.hasOwn(resourceTags, id))));
     if (item.kind === "text") {
       requireData(string(item.id) && item.id.trim() && item.id.isWellFormed() && !resourceIds.has(item.id)
         && filledPair(item.title) && filledPair(item.text) && item.file === undefined
@@ -266,7 +294,8 @@ export function stringifyContent(value) {
 function render(file, source, data, changed) {
   const names = scripts[file];
   const declarations = [...source.matchAll(new RegExp("^const[ \\t]+(" + names.join("|") + ")[ \\t]*=", "gm"))];
-  if (declarations.length !== names.length || names.some(name => !declarations.some(m => m[1] === name))) {
+  const declared = new Set(declarations.map(match => match[1]));
+  if (declared.size !== declarations.length || names.some(name => name !== "resourceTags" && !declared.has(name))) {
     fail(500, "write_failed");
   }
   let next = source;
@@ -278,6 +307,15 @@ function render(file, source, data, changed) {
     if (end < 0) fail(500, "write_failed");
     next = next.slice(0, index) + "const " + key + " = " + stringifyContent(data[key])
       + next.slice(index + end);
+  }
+  // Older resource files have no tag registry. Append it after the existing
+  // comments and declarations only when the editor first saves tags.
+  if (names.includes("resourceTags") && !declared.has("resourceTags")) {
+    if (changed.has("resourceTags")) {
+      next += (next.endsWith("\n") ? "\n" : "\n\n") + "const resourceTags = " + stringifyContent(data.resourceTags) + ";\n";
+    } else if (changed.has("resources")) {
+      requireData(!data.resources.some(item => item.tags?.length));
+    }
   }
   new Script(next, { filename: file }); // Compile only, without executing the script.
   return next;
@@ -366,6 +404,7 @@ export async function saveProject(form) {
   const requested = parse(form.get("changed"));
   requireData(record(data) && strings(requested) && requested.every(key => keys.includes(key)));
   const changed = new Set(requested);
+  if (changed.has("resourceTags")) requireData(record(data.resourceTags));
   const uploads = await prepareFiles(form, data, changed).catch(error => {
     if (error instanceof TypeError) fail(400, "invalid_data");
     throw error;

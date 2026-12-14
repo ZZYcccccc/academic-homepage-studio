@@ -16,7 +16,8 @@
 
   // Each top-level key corresponds to one declaration in a public content file.
   const initial = { profile, education, experience, socialLinks, teaching, studentGroups,
-    paperSearch, publications, newsItems, resourceCategories, resources };
+    paperSearch, publications, newsItems, resourceCategories, resources,
+    resourceTags: typeof resourceTags === "undefined" ? {} : resourceTags };
   const saved = structuredClone(initial);
   saved.profile.settings = { language: "en", theme: "light", hidden: [], ...saved.profile.settings };
   let draft = structuredClone(saved);
@@ -89,13 +90,14 @@
     teaching: ["教学", "book", "按学校管理课程，可添加课程简介和教学大纲。", "学校", "teaching"],
     studentGroups: ["学生", "people", "按培养阶段或项目分组。请只填写可以公开的资料。", "分组", "students"],
     resources: ["资源", "folder", "置顶资源优先显示，同组按下方顺序排列。保存时，替换或移除的旧附件会移入本机备份。", "资源", "resources"],
-    resourceCategories: ["资源分类", "tag", "上传时可选择所有分类，访客只能看到已有资料的分类。", "分类", "resources"],
+    resourceCategories: ["资源分类", "folder", "拖动分类调整顺序，展开可编辑名称和图标。访客只会看到有资料的分类。", "分类", "resources"],
+    resourceTags: ["资源标签", "tag", "一份资料可以有多个标签。展开可修改中英文名称、合并或删除标签。", "标签", "resources"],
     settings: ["网站设置", "settings", "设置首次访问时的语言与外观。访客自己的选择会优先生效。"]
   };
   const routes = { news: "新闻", research: "研究", teaching: "教学", students: "学生", resources: "资源" };
   const groups = [
     ["首页", ["profile", "bio", "experience", "education", "socialLinks"]],
-    ["内容", ["newsItems", "publications", "teaching", "studentGroups", "resources", "resourceCategories"]],
+    ["内容", ["newsItems", "publications", "teaching", "studentGroups", "resources", "resourceCategories", "resourceTags"]],
     ["管理", ["settings"]]
   ];
   const searchOptions = {
@@ -131,7 +133,7 @@
     const { type = "text", hint = "", locale = "", rows, split, placeholder = "", values } = options;
     const raw = get(path) ?? "";
     const val = Array.isArray(raw) ? raw.join(split === "paragraph" ? "\n\n" : "\n") : String(raw);
-    const attrs = `name="${escape(path)}" placeholder="${escape(placeholder)}"${split ? ` data-split="${split}"` : ""}`;
+    const attrs = `name="${escape(path)}" placeholder="${escape(placeholder)}"${split ? ` data-split="${split}"` : ""}${path.startsWith("resourceTags.") ? ' maxlength="64"' : ""}`;
     let input;
     if (values) {
       input = `<select name="${escape(path)}">${values.map(([key, text]) =>
@@ -303,11 +305,17 @@
     </div>`;
   }
 
+  function categoryKey(key) {
+    return Object.hasOwn(draft.resourceCategories, key) ? key : "other";
+  }
+
+  function categoryOptions(selected) {
+    return Object.entries(draft.resourceCategories).map(([key, label]) =>
+      `<option value="${escape(key)}" ${key === selected ? "selected" : ""}>${escape(categoryDisplayName(label, "zh") || "待填写")}</option>`).join("");
+  }
+
   function categoryField(path, category) {
     const name = escape(path + ".category");
-    const selected = Object.hasOwn(draft.resourceCategories, category) ? category : "other";
-    const options = Object.entries(draft.resourceCategories).map(([key, label]) =>
-      `<option value="${escape(key)}" ${key === selected ? "selected" : ""}>${escape(categoryName(label, "zh") || "待填写")}</option>`);
     return `<div class="field category-field">
       <div class="bar">
         <label for="${name}">资源分类</label>
@@ -316,8 +324,110 @@
           ${button("删除分类", 'data-delete-category aria-haspopup="dialog"', "danger")}
         </span>
       </div>
-      <select id="${name}" name="${name}">${options.join("")}</select>
+      <select id="${name}" name="${name}">${categoryOptions(categoryKey(category))}</select>
     </div>`;
+  }
+
+  function openBatchMove() {
+    const dialog = document.createElement("dialog");
+    dialog.id = "batch-move";
+    dialog.className = "editor";
+    dialog.setAttribute("aria-labelledby", "batch-title");
+    dialog.innerHTML = `<form>
+      <h2 id="batch-title">批量移动</h2>
+      <div class="bar">
+        <label class="check"><input type="checkbox" data-select-all>全选</label>
+        <output class="minor"></output>
+      </div>
+      <div class="batch-list">${draft.resources.map((item, i) => `
+        <label class="check"><input type="checkbox" value="${i}" data-batch-item>
+          <span>${summary("resources", item)}</span>
+        </label>`).join("")}
+      </div>
+      <label>移至分类<select name="destination" required>
+        <option value="">选择目标分类</option>${categoryOptions()}
+      </select></label>
+      <div class="editor-actions">
+        ${button("取消", "data-cancel")}
+        <button type="submit" disabled>移动</button>
+      </div>
+    </form>`;
+    const form = dialog.querySelector("form");
+    const all = form.querySelector("[data-select-all]");
+    const choices = [...form.querySelectorAll("[data-batch-item]")];
+    const submit = form.querySelector('[type="submit"]');
+    const selected = () => choices.filter(el => el.checked).map(el => draft.resources[el.value]);
+    function update() {
+      const items = selected();
+      const key = form.elements.destination.value;
+      all.indeterminate = items.length > 0 && items.length < choices.length;
+      all.checked = items.length === choices.length;
+      form.querySelector("output").textContent = `已选 ${items.length} / ${choices.length} 份`;
+      submit.disabled = !key || !items.some(item => categoryKey(item.category) !== key);
+    }
+    form.onchange = event => {
+      if (event.target === all) for (const choice of choices) choice.checked = all.checked;
+      update();
+    };
+    form.onsubmit = event => {
+      event.preventDefault();
+      const key = form.elements.destination.value;
+      if (submit.disabled || !Object.hasOwn(draft.resourceCategories, key)) return;
+      const items = selected().filter(item => categoryKey(item.category) !== key);
+      for (const item of items) item.category = key;
+      dialog.close();
+      renderPanel(openEntries());
+      changed();
+      $("[data-batch-move]").focus({ preventScroll: true });
+      notice(`已移动 ${items.length} 份资源。点击「保存到本机」保存修改。`);
+    };
+    form.querySelector("[data-cancel]").onclick = () => dialog.close();
+    dialog.onclose = () => dialog.remove();
+    update();
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+
+  function changeTag(key, merge) {
+    const tags = draft.resourceTags;
+    if (!Object.hasOwn(tags, key)) return;
+    const rows = draft.resources.filter(row => row.tags?.includes(key));
+    const dialog = document.createElement("dialog");
+    dialog.id = "tag-dialog";
+    dialog.className = "editor";
+    dialog.setAttribute("aria-labelledby", "tag-heading");
+    dialog.innerHTML = `<form>
+      <h2 id="tag-heading">${merge ? "合并" : "删除"}标签「${escape(title(tags[key]) || "待填写")}」</h2>
+      ${merge ? '<label>合并至<select name="destination" required><option value="">请选择目标标签</option></select></label>' : ""}
+      <p>${rows.length} 份资料将${merge ? "改用目标标签，重复的标签会自动合并" : "移除此标签"}。文件和正文都会保留。点击「保存到本机」后生效。</p>
+      <div class="editor-actions">
+        <button type="button">取消</button>
+        <button type="submit" class="${merge ? "" : "delete-category"}">确认${merge ? "合并" : "删除"}</button>
+      </div>
+    </form>`;
+    const form = dialog.querySelector("form");
+    if (merge) {
+      for (const [id, label] of Object.entries(tags)) {
+        if (id !== key && title(label).trim()) form.elements.destination.add(new Option(title(label), id));
+      }
+    }
+    form.querySelector('[type="button"]').onclick = () => dialog.close();
+    form.onsubmit = event => {
+      event.preventDefault();
+      const target = form.elements.destination?.value;
+      if (merge && (!target || target === key || !Object.hasOwn(tags, target))) return;
+      for (const row of rows) {
+        row.tags = [...new Set(row.tags.map(id => id === key ? target : id).filter(Boolean))];
+        if (!row.tags.length) delete row.tags;
+      }
+      delete tags[key];
+      dialog.close();
+      renderPanel(openEntries());
+      changed();
+    };
+    dialog.onclose = () => dialog.remove();
+    document.body.append(dialog);
+    dialog.showModal();
   }
 
   function contents(path, type, item) {
@@ -365,7 +475,7 @@
       case "resources":
         if (item.kind === "text") {
           return button(icon("edit") + "编辑纯文本", `data-write-edit="${escape(path)}"`, "outline") +
-            categoryField(path, item.category) + check(path + ".pinned", "置顶这份资源");
+            categoryField(path, item.category) + '<div data-tag-picker></div>' + check(path + ".pinned", "置顶这份资源");
         }
         return `<div class="resource-edit">
           <div class="file-preview" hidden></div>
@@ -373,6 +483,7 @@
             resourceFileField(path, item),
             one("title.zh", "资源名称", { placeholder: item.title?.en || "默认使用文件名" }),
             categoryField(path, item.category),
+            '<div data-tag-picker></div>',
             `<details class="resource-more">
               <summary>更多选项</summary>
               ${stack(
@@ -384,7 +495,13 @@
             </details>`
           )}
         </div>`;
-      case "resourceCategories": return bilingual(path, "分类名称");
+      case "resourceTags": return bilingual(path, "标签名称");
+      case "resourceCategories":
+        return bilingual(path, "分类名称") + `<label class="field category-symbol">
+          <span>分类图标<em>选填</em></span>
+          <input name="${escape(path)}.icon" list="category-icons" maxlength="24" value="${escape(item.icon)}"
+            placeholder="选择图标或输入表情、短文字">
+        </label>`;
     }
   }
 
@@ -412,9 +529,11 @@
       case "students": return [title(item.name), item.year];
       case "resources": {
         const name = title(item.title) || item.filename || (item.file ? "" : "上传文件");
-        const category = title(draft.resourceCategories[item.category] || draft.resourceCategories.other);
-        return [name, [category !== name && category, resourceFormat(item), fileSize(item.bytes)].filter(Boolean).join(" · ")];
+        const category = categoryDisplayName(draft.resourceCategories[categoryKey(item.category)], "zh");
+        const tags = (item.tags || []).map(id => title(draft.resourceTags[id])).filter(Boolean).map(t => "#" + t);
+        return [name, [category !== name && category, resourceFormat(item), fileSize(item.bytes), tags.join(" ")].filter(Boolean).join(" · ")];
       }
+      case "resourceTags":
       case "resourceCategories": return [title(item), item.zh && item.en ? item.en : ""];
     }
   }
@@ -424,30 +543,58 @@
     const pin = (type === "newsItems" || type === "resources") && record.pinned === true
       ? '<span class="entry-pin">已置顶</span>' : "";
     const glyph = type === "resources" ? `<span class="resource-icon" data-format="${resourceFormat(record)}">${icon(record.kind === "text" ? "edit" : "file")}</span>` : "";
+    if (type === "resourceCategories") {
+      return `<span class="resource-icon" aria-hidden="true">${escape(record.icon) || icon("folder")}</span>
+        <span>${escape(name || "待填写")}${detail ? `<small>${escape(detail)}</small>` : ""}</span>`;
+    }
     return glyph + `<span>${pin}${escape(name || "待填写")}${detail ? `<small>${escape(detail)}</small>` : ""}</span>`;
   }
 
   function entries(path) {
     const type = path.split(".").at(-1);
     const records = Object.entries(get(path));
+    const categories = type === "resourceCategories";
+    const tags = type === "resourceTags";
+    const counts = new Map();
+    if (tags) {
+      for (const item of draft.resources) {
+        for (const id of item.tags || []) counts.set(id, (counts.get(id) || 0) + 1);
+      }
+    } else if (categories) {
+      for (const item of draft.resources) {
+        const key = categoryKey(item.category);
+        counts.set(key, (counts.get(key) || 0) + 1);
+      }
+    }
     if (!records.length) return type === "resources"
       ? '<p class="empty">还没有资源，点击「添加资源」开始。</p>'
       : '<p class="empty">还没有内容，点击上方的添加按钮开始。</p>';
     return records.map(([key, record], i) => {
       const id = `${path}.${key}`;
-      const reserved = type === "resourceCategories" && key === "other";
+      const reserved = categories && key === "other";
       const pendingFile = type === "resources" && record.kind !== "text" && !record.file;
       const move = (amount, label, iconName, disabled) => button(icon(iconName),
         `data-move="${escape(id)}" data-by="${amount}" title="${label}" aria-label="${label}" ${disabled ? "disabled" : ""}`, "icon");
       return `<details class="entry" data-entry="${escape(id)}">
-        <summary>${summary(type, record)}</summary>
+        ${categories ? `<summary draggable="true" data-category-key="${escape(key)}">
+          <span class="drag-grip" title="拖动排序" aria-hidden="true"></span>
+          <span class="category-summary">${summary(type, record)}</span>
+          <span class="category-count">${counts.get(key) || 0} 份资源</span>
+        </summary>` : tags ? `<summary>${icon("tag")}
+          <span class="category-summary">${summary(type, record)}</span>
+          <span class="category-count">${counts.get(key) || 0} 份资源</span>
+        </summary>` : `<summary>${summary(type, record)}</summary>`}
         <div class="entry-content stack">
           ${contents(id, type, record)}
           <div class="bar">
             <div class="actions tight">${move(-1, "上移", "up", i === 0)}${move(1, "下移", "down", i === records.length - 1)}</div>
-            ${reserved ? '<span class="minor">默认分类</span>' :
-              button(pendingFile ? "取消上传" : type === "resources" ? "删除资源" : type === "resourceCategories" ? "删除分类" : "删除",
-                `data-remove="${escape(id)}"`, "danger")}
+            ${reserved ? '<span class="minor">默认分类</span>' : categories ? `<div class="actions">
+              ${button("合并分类", `data-merge-category="${escape(key)}" aria-haspopup="dialog"`)}
+              ${button("删除分类", `data-remove="${escape(id)}" aria-haspopup="dialog"`, "danger")}
+            </div>` : tags ? `<div class="actions">
+              ${records.length > 1 ? button("合并标签", `data-merge-tag="${escape(key)}" aria-haspopup="dialog"`) : ""}
+              ${button("删除标签", `data-delete-tag="${escape(key)}" aria-haspopup="dialog"`, "danger")}
+            </div>` : button(pendingFile ? "取消上传" : type === "resources" ? "删除资源" : "删除", `data-remove="${escape(id)}"`, "danger")}
           </div>
         </div>
       </details>`;
@@ -468,29 +615,89 @@
       default: body = entries(current);
     }
     const disabled = draft.profile.settings.hidden.includes(route);
-    const actions = current === "resources" ? `<div class="actions">${button("管理分类", "data-categories")}${resourceMenu()}</div>`
+    const actions = current === "resources" ? `<div class="actions">${button("管理分类", "data-categories")}${button("管理标签", "data-tags")}${resourceMenu()}</div>`
       : current === "resourceCategories" ? `<div class="actions">${add(current, noun)}
+        ${button("合并分类", 'data-merge-category aria-haspopup="dialog"', "outline")}
         ${button("删除分类", 'data-delete-category aria-haspopup="dialog"', "outline danger")}</div>`
       : noun ? add(current, noun) : "";
-    const library = current === "resources" || current === "resourceCategories";
+    const library = route === "resources";
     $("#work").classList.toggle("library", library);
-    const back = current === "resourceCategories" ? button("返回资源", "data-back-resources", "back-resources") : "";
+    const back = library && current !== "resources" ? button("返回资源", "data-back-resources", "back-resources") : "";
+    const bulk = current === "resources" && draft.resources.length
+      ? button("批量移动", 'data-batch-move aria-haspopup="dialog"') : "";
     $("#panel").innerHTML = `${back}<div class="head"><h1>${name}</h1>${actions}</div>
-      <p class="intro">${intro}${disabled ? " 此栏目已隐藏，可在网站设置中开启。" : ""}</p>
+      <div class="intro bar"><p>${intro}${disabled ? " 此栏目已隐藏，可在网站设置中开启。" : ""}</p>${bulk}</div>
+      ${current === "resourceCategories" ? categoryIconOptions() : ""}
       ${library ? `<div class="library-list">${body}</div>` : body}`;
     for (const el of document.querySelectorAll("[data-entry]")) el.open = open.includes(el.dataset.entry);
+    if (current === "resourceCategories") bindCategorySorting($(".library-list"));
+    for (const host of document.querySelectorAll("[data-tag-picker]")) {
+      const row = host.closest("[data-entry]");
+      const item = get(row.dataset.entry);
+      resourceTagPicker(host, draft.resourceTags, item.tags, ids => {
+        if (ids.length) item.tags = ids;
+        else delete item.tags;
+        row.querySelector("summary").innerHTML = summary("resources", item);
+        changed();
+      });
+    }
     navigation();
   }
 
   const openEntries = () => Array.from(document.querySelectorAll(".entry[open]"), el => el.dataset.entry);
+
+  function bindCategorySorting(list) {
+    let source;
+    let marker;
+    function clearMarker() {
+      marker?.classList.remove("insert-before", "insert-after");
+      marker = null;
+    }
+    list.ondragstart = event => {
+      source = event.target.closest("[data-category-key]");
+      if (!source) return;
+      event.dataTransfer.setData("application/x-resource-category", source.dataset.categoryKey);
+      event.dataTransfer.effectAllowed = "move";
+      source.classList.add("dragging");
+    };
+    list.ondragover = event => {
+      if (!source) return;
+      event.preventDefault();
+      const target = event.target.closest(".entry");
+      if (marker === target) return;
+      clearMarker();
+      if (!target || target === source.parentElement) return;
+      marker = target;
+      const below = source.parentElement.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING;
+      marker.classList.add(below ? "insert-after" : "insert-before");
+    };
+    list.ondragleave = event => {
+      if (!list.contains(event.relatedTarget)) clearMarker();
+    };
+    list.ondragend = () => {
+      clearMarker();
+      source?.classList.remove("dragging");
+      source = null;
+    };
+    list.ondrop = event => {
+      if (!source) return;
+      event.preventDefault();
+      const target = event.target.closest(".entry")?.querySelector("[data-category-key]");
+      if (!target || target === source) return;
+      const keys = Object.keys(draft.resourceCategories);
+      const offset = keys.indexOf(target.dataset.categoryKey) - keys.indexOf(source.dataset.categoryKey);
+      moveOrEdit("drag", source.parentElement.dataset.entry, offset);
+    };
+  }
+
   function moveOrEdit(action, path, offset) {
     let focus = "";
     const ancestors = [];
     if (action === "add") {
       const type = path.split(".").at(-1);
-      if (type === "resourceCategories") {
-        const key = "category-" + crypto.randomUUID().slice(0, 8);
-        draft.resourceCategories = { [key]: pair(), ...draft.resourceCategories };
+      if (type === "resourceCategories" || type === "resourceTags") {
+        const key = (type === "resourceTags" ? "tag-" : "category-") + crypto.randomUUID();
+        draft[type] = { [key]: pair(), ...draft[type] };
         focus = path + "." + key;
       } else {
         get(path).unshift(newItem(type));
@@ -519,7 +726,7 @@
       }
     }
     for (let p = focus; p.includes("."); p = p.slice(0, p.lastIndexOf("."))) ancestors.push(p);
-    renderPanel(ancestors);
+    renderPanel(action === "drag" ? openEntries() : ancestors);
     const selected = $(`[data-entry="${CSS.escape(focus)}"]`);
     selected?.scrollIntoView({ block: "nearest" });
     if (action === "add") selected?.querySelector(path === "resources" ? 'input[type=file]' : "input:not([type=file]),textarea,select")?.focus();
@@ -528,12 +735,13 @@
 
   function showPanel(key) {
     if (!Object.hasOwn(panels, key)) return;
-    if (current === "resources" && key === "resourceCategories") openResources = openEntries();
-    const backToResources = current === "resourceCategories" && key === "resources";
+    const manager = id => id === "resourceCategories" || id === "resourceTags";
+    if (current === "resources" && manager(key)) openResources = openEntries();
+    const backToResources = manager(current) && key === "resources";
     current = key;
     history.replaceState(null, "", "#" + key);
     renderPanel(backToResources ? openResources : []);
-    if (key !== "resourceCategories") openResources = [];
+    if (!manager(key)) openResources = [];
     menu(false);
     window.scrollTo(0, 0);
     showPreview();
@@ -747,7 +955,11 @@
     if (!input.name || input.type === "file") return;
     const path = input.name;
     const text = input.value;
-    if (path.endsWith(".end") && isPresent(text)) {
+    if (path.startsWith("resourceCategories.") && path.endsWith(".icon")) {
+      const category = get(path.slice(0, -5));
+      if (text.trim()) category.icon = text.trim();
+      else delete category.icon;
+    } else if (path.endsWith(".end") && isPresent(text)) {
       set(path, "");
     } else if (path.startsWith("profile.settings.hidden.")) {
       const page = path.split(".").at(-1);
@@ -769,7 +981,8 @@
     const entry = input.closest("[data-entry]");
     if (entry) {
       const name = entry.dataset.entry;
-      entry.querySelector("summary").innerHTML = summary(name.split(".").at(-2), get(name));
+      const label = entry.querySelector(".category-summary") || entry.querySelector("summary");
+      label.innerHTML = summary(name.split(".").at(-2), get(name));
     }
     changed();
   });
@@ -790,7 +1003,7 @@
   }, true);
 
   function startBlank() {
-    if (!confirm("将清空草稿中的个人资料、链接、经历和全部栏目内容。网站设置与分类会保留。未保存的内容会丢失，保存前可撤销到上次保存的版本。继续吗？")) return;
+    if (!confirm("将清空草稿中的个人资料、链接、经历和全部栏目内容。网站设置、分类与标签会保留。未保存的内容会丢失，保存前可撤销到上次保存的版本。继续吗？")) return;
     acknowledge();
     draft.profile = { name: pair(), company: pair(), position: pair(), office: pair(), email: "",
       avatar: "assets/avatar.svg", bio: { zh: [], en: [] }, updated: today().slice(0, 7),
@@ -807,21 +1020,27 @@
     const target = event.target.closest("button");
     if (!target || operation) return;
     const { add, remove, move, by, clear } = target.dataset;
-    if (target.hasAttribute("data-delete-category") || remove?.startsWith("resourceCategories.")) {
+    if (target.hasAttribute("data-batch-move")) return openBatchMove();
+    if (target.hasAttribute("data-tags")) return showPanel("resourceTags");
+    if (target.dataset.mergeTag || target.dataset.deleteTag) {
+      return changeTag(target.dataset.mergeTag || target.dataset.deleteTag, !!target.dataset.mergeTag);
+    }
+    const mergeCategory = target.hasAttribute("data-merge-category");
+    if (mergeCategory || target.hasAttribute("data-delete-category") || remove?.startsWith("resourceCategories.")) {
       const select = target.closest(".category-field")?.querySelector("select");
-      const selected = select?.value || remove?.slice("resourceCategories.".length);
-      return openCategoryRemoval(draft.resourceCategories, selected, { draft }, key => {
-        removeResourceCategory(draft, key);
+      const selected = target.dataset.mergeCategory || select?.value || remove?.slice("resourceCategories.".length);
+      return openCategoryRemoval(draft.resourceCategories, selected, { draft }, (key, destination) => {
+        removeResourceCategory(draft, key, destination);
         renderPanel(openEntries());
         changed();
-      });
+      }, mergeCategory);
     }
     if (target.hasAttribute("data-add-category")) {
       const select = target.closest(".category-field").querySelector("select");
       return openCategoryDialog(draft.resourceCategories, (key, label) => {
         draft.resourceCategories = { [key]: label, ...draft.resourceCategories };
         for (const menu of document.querySelectorAll(".category-field select")) {
-          menu.add(new Option(title(label), key), 0);
+          menu.add(new Option(categoryDisplayName(label, "zh"), key), 0);
         }
         select.value = key;
         select.dispatchEvent(new Event("input", { bubbles: true }));
@@ -945,6 +1164,17 @@
     for (const [key, name] of Object.entries(data.resourceCategories)) {
       if (!any(name)) return invalid(`resourceCategories.${key}`, "请填写分类名称。");
     }
+    const seenTags = new Map();
+    for (const [key, label] of Object.entries(data.resourceTags)) {
+      const names = resourceTagNames(label);
+      if (!names.length) return invalid("resourceTags." + key, "请填写标签名称。");
+      for (const name of names) {
+        if (seenTags.has(name) && seenTags.get(name) !== key) {
+          return invalid("resourceTags." + key, "已有同名标签，请修改名称或合并标签。");
+        }
+        seenTags.set(name, key);
+      }
+    }
     for (const [i, resource] of data.resources.entries()) {
       if (resource.kind === "text") {
         if (!any(resource.title) || !any(resource.text)) return invalid(`resources.${i}.title`, "请打开纯文本，填写标题和正文。");
@@ -980,15 +1210,16 @@
     openTextWriter({
       item,
       categories,
+      tags: structuredClone(draft.resourceTags),
       removal: {
         saved, draft,
-        async onRemove(key) {
+        async onRemove(key, destination) {
           if (Object.hasOwn(saved.resourceCategories, key)) {
-            const result = await postSave(categoryRemovalForm(saved, key, revision));
+            const result = await postSave(categoryRemovalForm(saved, key, revision, destination));
             if (!result.ok) throw Error(messages[result.error] || messages.write_failed);
-            removeResourceCategory(saved, key);
+            removeResourceCategory(saved, key, destination);
           }
-          removeResourceCategory(draft, key);
+          removeResourceCategory(draft, key, destination);
           renderPanel(openEntries());
           changed();
         }
@@ -997,12 +1228,17 @@
       onDraft: existing => notice(existing
         ? "草稿已暂存在此浏览器。展开该资源，点「编辑纯文本」继续写。"
         : "草稿已暂存在此浏览器。点「添加资源 → 写纯文本」继续写。"),
-      onSave: async (entry, lang, newCategory) => {
-        // Commit only this text and its new category, leaving other edits in the draft.
+      onSave: async (entry, lang, newCategory, selectedTags) => {
+        // Commit only this text and the labels it needs. Leave other edits in the draft.
         const merge = rows => rows.some(row => row.id === entry.id)
           ? rows.map(row => row.id === entry.id ? entry : row) : [entry, ...rows];
         const data = { ...saved, resources: merge(saved.resources) };
         const changed = ["resources"];
+        const addedTags = Object.entries(selectedTags).filter(([id]) => !Object.hasOwn(saved.resourceTags, id));
+        if (addedTags.length) {
+          data.resourceTags = { ...saved.resourceTags, ...Object.fromEntries(addedTags) };
+          changed.push("resourceTags");
+        }
         const key = entry.category;
         if (!Object.hasOwn(saved.resourceCategories, key)) {
           const label = newCategory || categories[key];
@@ -1018,6 +1254,8 @@
         if (!result.ok) throw Error(messages[result.error] || messages.write_failed);
         saved.resources = result.data.resources;
         saved.resourceCategories = result.data.resourceCategories;
+        saved.resourceTags = result.data.resourceTags;
+        for (const [id, label] of addedTags) draft.resourceTags[id] ??= { ...label };
         if (!Object.hasOwn(draft.resourceCategories, key)) {
           categories[key] = structuredClone(saved.resourceCategories[key]);
           draft.resourceCategories = { [key]: categories[key], ...draft.resourceCategories };
@@ -1094,6 +1332,7 @@
       const result = await response.json();
       if (!result.ok) return error(messages[result.error] || messages.example_unavailable);
       const data = result.data;
+      data.resourceTags ??= {};
       data.profile.settings = { language: "en", theme: "light", hidden: [], ...data.profile.settings };
       for (const [key, encoded] of Object.entries(result.files)) {
         const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));

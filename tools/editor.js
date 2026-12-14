@@ -20,6 +20,108 @@ function categoryName(label, lang) {
   return label[lang]?.trim() || label.zh?.trim() || label.en?.trim() || "";
 }
 
+function categoryDisplayName(label, lang) {
+  return [label.icon?.trim(), categoryName(label, lang)].filter(Boolean).join(" ");
+}
+
+function categoryIconOptions() {
+  const options = ["📁", "📚", "📝", "🎓", "🧮", "💻", "📊", "🔬", "⭐", "🔗", "📎", "✉️"];
+  return '<datalist id="category-icons">' + options.map(icon => '<option value="' + icon + '"></option>').join("") + '</datalist>';
+}
+
+// Resource tags use stable IDs. Keywords remain a separate, free-form search field.
+function resourceTagNames(label) {
+  return [label.zh, label.en].filter(Boolean).map(name => name.trim().normalize("NFKC").trim().toLowerCase()).filter(Boolean);
+}
+
+function resourceTagPicker(host, catalog, initial, onChange) {
+  const lang = document.documentElement.lang === "zh-CN" ? "zh" : "en";
+  const t = (en, zh) => lang === "zh" ? zh : en;
+  const label = t("Tags", "标签");
+  host.classList.add("tag-picker");
+  host.innerHTML = '<div class="tag-label"></div><div class="tag-selected" aria-live="polite"></div>' +
+    '<div class="tag-input"><input type="text" autocomplete="off" maxlength="64" dir="auto">' +
+    '<button type="button" class="tag-add"></button></div><div class="tag-suggestions"></div>';
+  host.querySelector(".tag-label").textContent = label;
+  const selected = host.querySelector(".tag-selected");
+  const input = host.querySelector("input");
+  input.setAttribute("aria-label", label);
+  input.placeholder = t("Type a tag and press Enter", "输入标签后按回车");
+  const suggestions = host.querySelector(".tag-suggestions");
+  const add = host.querySelector(".tag-add");
+  add.textContent = t("Add", "添加");
+  let ids = [];
+  const option = (key, active) => {
+    const name = categoryName(catalog[key], lang);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.tagKey = key;
+    button.textContent = name + (active ? " ×" : "");
+    button.setAttribute("aria-label", (active ? t("Remove tag ", "移除标签 ") : t("Add tag ", "添加标签 ")) + name);
+    button.onclick = () => {
+      input.value = "";
+      update(active ? ids.filter(id => id !== key) : [...ids, key]);
+      input.focus();
+    };
+    return button;
+  };
+  function suggest() {
+    const query = resourceTagNames({ zh: input.value.replace(/^#+/, "") })[0] || "";
+    add.disabled = !query;
+    const matches = Object.keys(catalog).filter(key => !ids.includes(key) &&
+      resourceTagNames(catalog[key]).some(name => name.includes(query)));
+    suggestions.replaceChildren(...matches.slice(0, 6).map(key => option(key, false)));
+  }
+  function update(next, silent = false) {
+    ids = [...new Set(next)].filter(key => Object.hasOwn(catalog, key));
+    selected.replaceChildren(...ids.map(key => option(key, true)));
+    suggest();
+    if (!silent) onChange([...ids]);
+  }
+  function commit() {
+    const name = input.value.trim().replace(/^#+/, "").trim();
+    input.value = "";
+    if (!name) return suggest();
+    const normalized = resourceTagNames({ zh: name })[0];
+    let key = Object.keys(catalog).find(id => resourceTagNames(catalog[id]).includes(normalized));
+    if (!key) {
+      key = "tag-" + crypto.randomUUID();
+      catalog[key] = { [lang]: name };
+    }
+    update([...ids, key]);
+  }
+  input.oninput = suggest;
+  input.onkeydown = event => {
+    if (event.isComposing || event.key !== "Enter") return;
+    event.preventDefault();
+    commit();
+  };
+  add.onclick = () => { commit(); input.focus(); };
+  host.addEventListener("focusout", event => {
+    if (event.target === input && event.relatedTarget && !host.contains(event.relatedTarget) && input.value.trim()) commit();
+  });
+  update(initial || [], true);
+  return {
+    commit,
+    ids: () => [...ids],
+    labels: () => Object.fromEntries(ids.map(id => [id, catalog[id]])),
+    reset(keys, pending = {}, text = "") {
+      input.value = text;
+      const restored = (keys || []).map(key => {
+        if (!Object.hasOwn(catalog, key) && Object.hasOwn(pending, key)) {
+          const names = resourceTagNames(pending[key]);
+          const match = Object.keys(catalog).find(id => resourceTagNames(catalog[id]).some(name => names.includes(name)));
+          if (match) return match;
+          if (/^tag-[a-z0-9-]+$/.test(key)) catalog[key] = pending[key];
+        }
+        return key;
+      });
+      update(restored, true);
+    },
+    pendingText: () => input.value
+  };
+}
+
 // Both local entry points can save changes. Remember only the exact revision
 // awaiting publication, without storing any resource content in this flag.
 function pendingPublication(revision, pending) {
@@ -52,6 +154,10 @@ function openCategoryDialog(categories, onSelect) {
           : "Enter at least one name. A single name is used in both languages."}</p>
       </div>
       ${order.map(code => `<label>${labels[code]}<input name="${code}" dir="auto"></label>`).join("")}
+      <label>${chinese ? "图标（选填）" : "Icon (optional)"}
+        <input name="icon" list="category-icons" maxlength="24" placeholder="${chinese ? "选择或输入表情、符号" : "Choose or type an emoji or symbol"}">
+      </label>
+      ${document.getElementById("category-icons") ? "" : categoryIconOptions()}
       <p role="alert" hidden></p>
       <div class="editor-actions">
         <button type="button">${chinese ? "取消" : "Cancel"}</button>
@@ -68,6 +174,7 @@ function openCategoryDialog(categories, onSelect) {
   form.onsubmit = event => {
     event.preventDefault();
     const label = { zh: form.elements.zh.value.trim(), en: form.elements.en.value.trim() };
+    if (form.elements.icon.value.trim()) label.icon = form.elements.icon.value.trim();
     // A single name is shown in both languages, so check both displayed names.
     const duplicate = order.find(code => {
       const name = categoryName(label, code).toLowerCase();
@@ -90,18 +197,19 @@ function openCategoryDialog(categories, onSelect) {
   dialog.showModal();
 }
 
-function removeResourceCategory(data, key) {
-  if (key === "other" || !Object.hasOwn(data.resourceCategories, key)) return;
+function removeResourceCategory(data, key, destination = "other") {
+  if (key === "other" || key === destination || !Object.hasOwn(data.resourceCategories, key)
+      || !Object.hasOwn(data.resourceCategories, destination)) return;
   delete data.resourceCategories[key];
-  for (const item of data.resources) if (item.category === key) item.category = "other";
+  for (const item of data.resources) if (item.category === key) item.category = destination;
 }
 
 // The writer and quick upload can delete a saved category without committing
 // the open form. Only change their working copies once the server accepts it.
-function categoryRemovalForm(saved, key, revision) {
+function categoryRemovalForm(saved, key, revision, destination = "other") {
   const data = { ...saved, resourceCategories: { ...saved.resourceCategories },
     resources: saved.resources.map(item => ({ ...item })) };
-  removeResourceCategory(data, key);
+  removeResourceCategory(data, key, destination);
   const form = new FormData();
   form.set("revision", revision);
   form.set("changed", '["resourceCategories","resources"]');
@@ -109,7 +217,7 @@ function categoryRemovalForm(saved, key, revision) {
   return form;
 }
 
-function openCategoryRemoval(categories, selected, { saved, draft }, onRemove) {
+function openCategoryRemoval(categories, selected, { saved, draft }, onRemove, merge = false) {
   const lang = document.documentElement.lang === "zh-CN" ? "zh" : "en";
   const t = (en, zh) => lang === "zh" ? zh : en;
   const dialog = document.createElement("dialog");
@@ -118,60 +226,82 @@ function openCategoryRemoval(categories, selected, { saved, draft }, onRemove) {
   dialog.setAttribute("aria-labelledby", "category-heading");
   dialog.innerHTML = `
     <form>
-      <h2 id="category-heading">${t("Delete category", "删除资源分类")}</h2>
-      <label>${t("Category to delete", "要删除的分类")}
-        <select required aria-describedby="category-impact"></select>
+      <h2 id="category-heading">${merge ? t("Merge categories", "合并分类") : t("Delete category", "删除资源分类")}</h2>
+      <label>${merge ? t("Source category", "原分类") : t("Category to delete", "要删除的分类")}
+        <select name="source" required aria-describedby="category-impact"></select>
+      </label>
+      <label>${merge ? t("Merge into", "合并至") : t("Move resources to", "将资源移至")}
+        <select name="destination" required aria-describedby="category-impact"></select>
       </label>
       <p id="category-impact" aria-live="polite"></p>
       <p role="alert" hidden></p>
       <div class="editor-actions">
         <button type="button">${t("Cancel", "取消")}</button>
-        <button type="submit" class="delete-category">${t("Delete category", "确认删除")}</button>
+        <button type="submit" class="${merge ? "" : "delete-category"}">${merge ? t("Merge", "确认合并") : t("Delete category", "确认删除")}</button>
       </div>
     </form>`;
   const form = dialog.querySelector("form");
-  const select = form.querySelector("select");
+  const select = form.elements.source;
+  const destination = form.elements.destination;
   const submit = form.querySelector('[type="submit"]');
   const cancel = form.querySelector('[type="button"]');
   const error = form.querySelector('[role="alert"]');
   const fallback = categoryName(categories.other, lang);
   select.add(new Option(t("Choose a category", "请选择分类"), ""));
   for (const [key, label] of Object.entries(categories)) {
-    if (key !== "other") select.add(new Option(categoryName(label, lang) || t("Untitled", "待填写"), key));
+    if (key !== "other") select.add(new Option(categoryDisplayName(label, lang) || t("Untitled", "待填写"), key));
   }
   select.value = selected && selected !== "other" ? selected : "";
+  function targets() {
+    const key = select.value;
+    destination.replaceChildren();
+    const stored = saved && Object.hasOwn(saved.resourceCategories, key);
+    const inDraft = draft && Object.hasOwn(draft.resourceCategories, key);
+    if (merge) destination.add(new Option(t("Choose a destination", "请选择目标分类"), ""));
+    for (const [id, label] of Object.entries(categories)) {
+      if (id === key || !categoryName(label, lang)
+          || (stored && !Object.hasOwn(saved.resourceCategories, id))
+          || (inDraft && !Object.hasOwn(draft.resourceCategories, id))) continue;
+      destination.add(new Option(categoryDisplayName(label, lang), id));
+    }
+    destination.disabled = !key;
+    if (!merge) destination.value = "other";
+    describe();
+  }
   function describe() {
     const key = select.value;
     const stored = saved && Object.hasOwn(saved.resourceCategories, key);
     const rows = stored ? saved.resources : draft?.resources || [];
     const count = rows.filter(item => item.category === key).length;
+    const name = destination.value ? categoryName(categories[destination.value], lang) : t("the selected category", "目标分类");
     const impact = count
-      ? t(`${count} ${count === 1 ? "resource" : "resources"} will move to “${fallback}”. All files and text will be kept.`,
-        `${count} 份资源将归入「${fallback}」，文件和正文都会保留。`)
+      ? t(`${count} ${count === 1 ? "resource" : "resources"} will move to “${name}”. All files, text and tags will be kept.`,
+        `${count} 份资源将归入「${name}」，文件、正文和标签都会保留。`)
       : t("No resources use this category.", "该分类下没有资源。");
     const timing = stored ? t("This change will be saved locally now.", "确认后立即保存到本机。")
       : draft && Object.hasOwn(draft.resourceCategories, key) ? "点击「保存到本机」后生效。" : "";
-    form.querySelector("#category-impact").textContent = key ? impact + " " + timing
+    form.querySelector("#category-impact").textContent = key ? impact + (merge ? t(" The source category will be removed.", " 原分类将被移除。") : "") + " " + timing
       : t(`“${fallback}” is the default category and cannot be deleted.`, `「${fallback}」是默认分类，不能删除。`);
     error.hidden = true;
-    submit.disabled = !key;
+    submit.disabled = !key || !destination.value || destination.value === key;
   }
-  select.onchange = describe;
-  describe();
+  select.onchange = targets;
+  destination.onchange = describe;
+  targets();
   cancel.onclick = () => dialog.close();
   dialog.oncancel = event => { if (cancel.disabled) event.preventDefault(); };
   dialog.onclose = () => dialog.remove();
   form.onsubmit = async event => {
     event.preventDefault();
     if (submit.disabled || !select.value || select.value === "other") return;
-    select.disabled = submit.disabled = cancel.disabled = true;
+    select.disabled = destination.disabled = submit.disabled = cancel.disabled = true;
     try {
-      await onRemove(select.value);
+      await onRemove(select.value, destination.value);
       dialog.close();
     } catch (failure) {
       error.textContent = failure.message;
       error.hidden = false;
-      select.disabled = submit.disabled = cancel.disabled = false;
+      select.disabled = destination.disabled = submit.disabled = cancel.disabled = false;
     }
   };
   document.body.append(dialog);
@@ -183,7 +313,7 @@ function resourceCategoryPicker(select, button, categories, removal) {
   let pending = Object.create(null);
   const lang = document.documentElement.lang === "zh-CN" ? "zh" : "en";
   function add(key, label) {
-    select.add(new Option(categoryName(label, lang) || key, key));
+    select.add(new Option(categoryDisplayName(label, lang) || key, key));
   }
   button.onclick = () => openCategoryDialog({ ...categories, ...pending }, (key, label) => {
     pending[key] = label;
@@ -193,14 +323,14 @@ function resourceCategoryPicker(select, button, categories, removal) {
     select.focus();
   });
   const remove = select.parentElement.querySelector("[data-delete-category]");
-  remove.onclick = () => openCategoryRemoval({ ...categories, ...pending }, select.value, removal, async key => {
-    if (Object.hasOwn(categories, key)) await removal.onRemove(key);
+  remove.onclick = () => openCategoryRemoval({ ...categories, ...pending }, select.value, removal, async (key, destination) => {
+    if (Object.hasOwn(categories, key)) await removal.onRemove(key, destination);
     delete categories[key];
     delete pending[key];
     const current = select.value === key;
     for (const option of Array.from(select.options)) if (option.value === key) option.remove();
     if (current) {
-      select.value = "other";
+      select.value = destination;
       select.dispatchEvent(new Event("input", { bubbles: true }));
     }
   });
@@ -370,7 +500,8 @@ function resourceCategoryPicker(select, button, categories, removal) {
               </span>
             </div>
             <select id="upload-category" name="category"></select>
-          </div>`}
+          </div>
+          <div id="upload-tags"></div>`}
         <button class="translation" type="button" aria-expanded="false" aria-controls="translation">
           ${post ? t("Chinese translation (optional)", "英文版（选填）") : t("More options", "更多选项")}
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
@@ -393,19 +524,21 @@ function resourceCategoryPicker(select, button, categories, removal) {
         </div>
       </form>`;
     const form = dialog.querySelector("form");
-    let picker;
+    let picker, tagPicker, saved;
     let refreshList = false;
     if (!post) {
       setupUpload(form, showError);
-      const saved = { profile, education, experience, socialLinks, teaching, studentGroups,
-        paperSearch, publications, newsItems, resourceCategories, resources };
+      saved = { profile, education, experience, socialLinks, teaching, studentGroups,
+        paperSearch, publications, newsItems, resourceCategories, resources,
+        resourceTags: typeof resourceTags === "undefined" ? {} : resourceTags };
+      tagPicker = resourceTagPicker(form.querySelector("#upload-tags"), { ...saved.resourceTags }, [], () => {});
       picker = resourceCategoryPicker(form.elements.category, form.querySelector("#upload-add-category"), resourceCategories, {
         saved,
-        async onRemove(key) {
+        async onRemove(key, destination) {
           if (!revision) throw Error(t("Restart the local editor and refresh this page to delete a saved category.",
             "请重启本机编辑器并刷新页面，或在「主页管理」中删除分类。"));
           const response = await fetch("/api/save", {
-            method: "POST", headers: { "X-Editor-Token": token }, body: categoryRemovalForm(saved, key, revision)
+            method: "POST", headers: { "X-Editor-Token": token }, body: categoryRemovalForm(saved, key, revision, destination)
           });
           const result = await response.json();
           if (!result.ok) throw Error(result.error === "conflict"
@@ -413,7 +546,7 @@ function resourceCategoryPicker(select, button, categories, removal) {
             : t("Could not delete the category. Check the local editor.", "删除失败，请检查本机编辑器。"));
           revision = result.revision;
           pendingPublication(revision, true);
-          removeResourceCategory(saved, key);
+          removeResourceCategory(saved, key, destination);
           refreshList = true;
         }
       });
@@ -430,6 +563,7 @@ function resourceCategoryPicker(select, button, categories, removal) {
       submit.disabled = cancel.disabled = saving;
       submit.textContent = saving ? t("Saving…", "正在保存…") : submitLabel;
       if (picker) {
+        form.querySelector("#upload-tags").inert = saving;
         form.elements.file.disabled = saving;
         form.querySelector("#upload-add-category").disabled = saving;
         form.querySelector("[data-delete-category]").disabled = saving;
@@ -452,8 +586,8 @@ function resourceCategoryPicker(select, button, categories, removal) {
 
     function showError(code) {
       const messages = {
-        restart_editor: t("Restart the local editor and refresh this page to add a category.",
-          "请重启本机编辑器并刷新页面，再添加分类。"),
+        restart_editor: t("Restart the local editor and refresh this page.", "请重启本机编辑器并刷新页面。"),
+        conflict: t("This project changed in another tab. Refresh and try again.", "其他窗口更新了项目，请刷新后重试。"),
         invalid_news: t("Enter a title, body and valid date.", "请填写标题、正文和有效日期。"),
         invalid_url: t("Use a full http:// or https:// link.", "请使用以 http:// 或 https:// 开头的完整链接。"),
         missing_file: t("Choose a file to upload.", "请选择一个文件。"),
@@ -472,26 +606,52 @@ function resourceCategoryPicker(select, button, categories, removal) {
     form.onsubmit = async event => {
       event.preventDefault();
       if (submit.disabled) return;
-      const data = new FormData(form);
+      let data = new FormData(form);
+      let endpoint = kind;
       if (data.get("file")?.size > 50 * 1024 * 1024) return showError("too_large");
       const newCategory = picker?.newCategory();
-      if (newCategory) {
-        data.set("category", "+");
-        data.set("categoryZh", newCategory.zh);
-        data.set("categoryEn", newCategory.en);
+      tagPicker?.commit();
+      const tags = tagPicker?.ids() || [];
+      if (!post) {
+        // Save the attachment, new labels and their references in the same revision.
+        if (!revision) return showError("restart_editor");
+        const upload = data.get("file");
+        const pair = key => ({ zh: data.get(key + "Zh").trim(), en: data.get(key + "En").trim() });
+        const title = pair("title");
+        if (!title.zh && !title.en) title.zh = title.en = upload.name;
+        const file = "upload:" + crypto.randomUUID();
+        const category = data.get("category");
+        const item = { id: crypto.randomUUID(), category, title, file, description: pair("description"),
+          keywords: data.get("keywords").trim(), pinned: data.has("pinned"), ...(tags.length ? { tags } : {}) };
+        const project = { ...saved, resources: [item, ...saved.resources] };
+        const changed = ["resources"];
+        if (newCategory) {
+          project.resourceCategories = { [category]: newCategory, ...saved.resourceCategories };
+          changed.push("resourceCategories");
+        }
+        if (tags.some(key => !Object.hasOwn(saved.resourceTags, key))) {
+          project.resourceTags = { ...saved.resourceTags, ...tagPicker.labels() };
+          changed.push("resourceTags");
+        }
+        endpoint = "save";
+        data = new FormData();
+        data.set(file, upload);
+        data.set("revision", revision);
+        data.set("changed", JSON.stringify(changed));
+        data.set("data", JSON.stringify(project));
       }
       alert.hidden = true;
       setSaving(true);
       let result;
       try {
-        const response = await fetch("/api/" + kind, {
+        const response = await fetch("/api/" + endpoint, {
           method: "POST", headers: { "X-Editor-Token": token }, body: data
         });
         result = await response.json();
       } catch {
         return showError("offline");
       }
-      if (!result.ok) return showError(newCategory && result.error === "invalid_form" ? "restart_editor" : result.error);
+      if (!result.ok) return showError(result.error);
       const target = post ? "#news/" + encodeURIComponent(result.id) : "#resources";
       history.replaceState(null, "", target);
       try { sessionStorage.setItem("editor.saved", target); } catch {}

@@ -495,19 +495,23 @@
   "resourceCategories": {
     "cv": {
       "en": "CV",
-      "zh": "个人简历"
+      "zh": "个人简历",
+      "icon": "📄"
     },
     "reading": {
       "en": "Literature review",
-      "zh": "文献阅读"
+      "zh": "文献阅读",
+      "icon": "📚"
     },
     "research": {
       "en": "Research tools",
-      "zh": "研究工具"
+      "zh": "研究工具",
+      "icon": "🔬"
     },
     "talks": {
       "en": "Seminars",
-      "zh": "学术报告"
+      "zh": "学术报告",
+      "icon": "🎙️"
     },
     "data": {
       "en": "Datasets",
@@ -526,10 +530,31 @@
       "zh": "其他"
     }
   },
+  "resourceTags": {
+    "example": {
+      "en": "Example",
+      "zh": "示例"
+    },
+    "template": {
+      "en": "Template",
+      "zh": "模板"
+    },
+    "notes": {
+      "en": "Notes",
+      "zh": "笔记"
+    },
+    "methods": {
+      "en": "Research methods",
+      "zh": "研究方法"
+    }
+  },
   "resources": [
     {
       "id": "cv",
       "category": "cv",
+      "tags": [
+        "example"
+      ],
       "keywords": "个人简历 学术简历 CV curriculum vitae resume résumé",
       "title": {
         "en": "Curriculum Vitae (CV)",
@@ -545,6 +570,11 @@
     {
       "id": "literature-notes",
       "category": "reading",
+      "tags": [
+        "template",
+        "notes",
+        "methods"
+      ],
       "keywords": "论文 精读 表格 模板 Excel paper notes template",
       "title": {
         "en": "Literature review spreadsheet",
@@ -560,6 +590,9 @@
     {
       "id": "reproducibility-checklist",
       "category": "research",
+      "tags": [
+        "methods"
+      ],
       "keywords": "复现 数据 核对 Markdown replication research data",
       "title": {
         "en": "Reproducibility checklist",
@@ -575,6 +608,10 @@
     {
       "id": "seminar-notes",
       "category": "talks",
+      "tags": [
+        "template",
+        "notes"
+      ],
       "keywords": "讲座 会议 记录 Markdown lecture talk",
       "title": {
         "en": "Seminar notes template",
