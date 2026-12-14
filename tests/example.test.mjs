@@ -9,7 +9,7 @@ async function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), "homepage-example-test-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const path = name => join(root, name);
-  for (const name of ["assets/resource-ids.js", "tools/store.mjs", "tools/example"]) {
+  for (const name of ["assets/resource-ids.js", "tools/store.mjs", "tools/versions.mjs", "tools/example"]) {
     cpSync(new URL("../" + name, import.meta.url), path(name), { recursive: true });
   }
   // The working site may already be personalized. Start with independent content.
@@ -53,7 +53,13 @@ test("stage the original files without writing and restore missing attachments o
   unchanged();
   const result = await save(data);
   assert.equal(result.revision, revision());
-  assert.deepEqual(result.data, pack);
+  const resources = result.data.resources.map(({ createdAt, updatedAt, version, ...row }) => {
+    assert.ok(Number.isFinite(Date.parse(createdAt)));
+    assert.equal(updatedAt, createdAt);
+    assert.equal(version, "v1.0");
+    return row;
+  });
+  assert.deepEqual({ ...result.data, resources }, pack);
   assert.ok(readFileSync(path("content.js"), "utf8").includes(pack.profile.name.zh));
   for (const { file } of attachments) {
     assert.deepEqual(readFileSync(path(file)), readFileSync(original(file)));

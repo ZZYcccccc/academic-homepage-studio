@@ -41,6 +41,7 @@ test("a category shared by a file and a text can be renamed or removed without l
   const path = name => join(root, name);
   for (const name of ["content", "tools", "assets/resources"]) mkdirSync(path(name), { recursive: true });
   copyFileSync(new URL("../assets/resource-ids.js", import.meta.url), path("assets/resource-ids.js"));
+  copyFileSync(new URL("../tools/versions.mjs", import.meta.url), path("tools/versions.mjs"));
   copyFileSync(new URL("../tools/store.mjs", import.meta.url), path("tools/store.mjs"));
   const { saveProject, checkedExport, revision } = await import(pathToFileURL(path("tools/store.mjs")).href);
   const data = JSON.parse(readFileSync(new URL("../tools/example/data.json", import.meta.url), "utf8"));
@@ -58,13 +59,15 @@ test("a category shared by a file and a text can be renamed or removed without l
   const form = changed => new URLSearchParams({
     data: JSON.stringify(data), revision: revision(), changed: JSON.stringify(changed)
   });
-  await saveProject(form(["resources"]));
+  const first = await saveProject(form(["resources"]));
+  data.resources = first.data.resources;
   data.resourceCategories[category] = { en: "Course notes" };
   data.resourceCategories.unused = { zh: "空分类" };
   await saveProject(form(["resourceCategories"]));
   const saved = readContent(readFileSync(path(script), "utf8"));
   assert.deepEqual(saved.resourceCategories, data.resourceCategories);
-  assert.deepEqual(saved.resources, [note, upload, original]);
+  assert.deepEqual(saved.resources, [{ ...note, createdAt: first.data.resources[0].createdAt,
+    updatedAt: first.data.resources[0].createdAt, version: "v1.0" }, upload, original]);
   const files = publicFiles(checkedExport(form([])));
   assert.deepEqual(readContent(files.get(script).toString()), {
     resourceCategories: { [category]: { en: "Course notes" }, other: data.resourceCategories.other },
@@ -80,9 +83,11 @@ test("a category shared by a file and a text can be renamed or removed without l
   assert.deepEqual(data.resourceCategories, saved.resourceCategories);
   assert.deepEqual(data.resources, [...saved.resources, legacy]);
   editor.removeResourceCategory(data, category);
-  await saveProject(form(["resourceCategories", "resources"]));
+  const moved = await saveProject(form(["resourceCategories", "resources"]));
   const { other, unused } = saved.resourceCategories;
-  const resources = [{ ...saved.resources[0], category: "other" }, { ...upload, category: "other" }, original, legacy];
+  const resources = moved.data.resources;
+  assert.deepEqual(resources.map(({ createdAt, updatedAt, version, ...row }) => row),
+    [{ ...note, category: "other" }, { ...upload, category: "other" }, original, legacy]);
   assert.deepEqual(readContent(readFileSync(path(script), "utf8")), { resourceCategories: { other, unused }, resources });
   const exported = publicFiles(checkedExport(form([])));
   assert.deepEqual(readContent(exported.get(script).toString()), { resourceCategories: { other }, resources });

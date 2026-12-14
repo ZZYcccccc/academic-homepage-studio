@@ -20,7 +20,7 @@ const shell = [
 async function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), "homepage-export-test-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  for (const name of [...shell, "tools/store.mjs", "tools/export.mjs", "tools/share.mjs", "tools/share-image.mjs"]) {
+  for (const name of [...shell, "tools/store.mjs", "tools/versions.mjs", "tools/export.mjs", "tools/share.mjs", "tools/share-image.mjs"]) {
     mkdirSync(dirname(join(root, name)), { recursive: true });
     copyFileSync(new URL("../" + name, import.meta.url), join(root, name));
   }

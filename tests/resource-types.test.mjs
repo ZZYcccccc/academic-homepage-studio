@@ -19,6 +19,7 @@ async function fixture(t, resources = []) {
   const path = name => join(root, name);
   for (const dir of ["tools/example", "content", "assets/resources"]) mkdirSync(path(dir), { recursive: true });
   copyFileSync(new URL("../assets/resource-ids.js", import.meta.url), path("assets/resource-ids.js"));
+  copyFileSync(new URL("../tools/versions.mjs", import.meta.url), path("tools/versions.mjs"));
   copyFileSync(new URL("../tools/store.mjs", import.meta.url), path("tools/store.mjs"));
   const store = await import(pathToFileURL(path("tools/store.mjs")).href);
   const data = JSON.parse(readFileSync(new URL("../tools/example/data.json", import.meta.url), "utf8"));
@@ -50,12 +51,19 @@ test("links and Markdown save without attachments and only public fields reach t
   const { form, path, read, saveProject, checkedExport, exampleDraft } = await fixture(t);
   const rows = [{ ...link, draft: "private" }, { ...note, text: { ...note.text, draft: "private" } }];
   const saved = await saveProject(form(rows, ["resourceTags", "resources"]));
-  assert.deepEqual(entries(read(script)), rows);
+  assert.deepEqual(entries(read(script)), saved.data.resources);
+  const content = items => items.map(({ createdAt, updatedAt, version, ...rest }) => {
+    assert.ok(Number.isFinite(Date.parse(createdAt)));
+    assert.equal(updatedAt, createdAt);
+    assert.equal(version, "v1.0");
+    return rest;
+  });
+  assert.deepEqual(content(saved.data.resources), rows);
   assert.deepEqual(readdirSync(path("assets/resources")), []);
   writeFileSync(path("tools/example/data.json"), JSON.stringify(saved.data));
   assert.deepEqual(exampleDraft().files, {});
   const files = publicFiles(checkedExport(form(rows)));
-  assert.deepEqual(entries(files.get(script)), [link, note]);
+  assert.deepEqual(content(entries(files.get(script))), [link, note]);
   assert.equal([...files.keys()].some(key => key.startsWith("assets/resources/")), false);
   for (const name of ["resource-types.js", "markdown.css", "marked.umd.js", "marked-LICENSE.md"]) {
     assert.ok(files.has("assets/" + name));

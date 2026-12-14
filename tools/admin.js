@@ -27,6 +27,7 @@
   const deletions = [];
   let previewLanguage = "zh";
   let previewStyle = "modern";
+  let resourceOrder = "";
   let device = "desktop";
   let previewHTML = "";
   let previewTimer;
@@ -72,6 +73,7 @@
     archive: "M3 4h18v5H3zM5 9v11h14V9m-9 4h4",
     pdf: "M14 2H5v20h14V7zM14 2v6h5M8 17q5-1 5-7-1 5 4 6-6-3-9 1z",
     copy: "M8 8h12v13H8zM4 16V3h11",
+    history: "M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l4 2",
     people: "M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1m1-16a4 4 0 0 1 0 7m1 3a5 5 0 0 1 4 5v1",
     folder: "M2 5h7l2 3h11v12H2z",
     tag: "M3 3h9l10 10-9 9L3 12zM7 7l1 1",
@@ -142,9 +144,10 @@
 
   function field(path, label, options = {}) {
     const { type = "text", hint = "", locale = "", rows, split, placeholder = "", values } = options;
-    const raw = get(path) ?? "";
+    const raw = get(path) ?? options.fallback ?? "";
     const val = Array.isArray(raw) ? raw.join(split === "paragraph" ? "\n\n" : "\n") : String(raw);
-    const attrs = `name="${escape(path)}" placeholder="${escape(placeholder)}"${split ? ` data-split="${split}"` : ""}${path.startsWith("resourceTags.") ? ' maxlength="64"' : ""}`;
+    const limit = path.startsWith("resourceTags.") ? 64 : options.limit;
+    const attrs = `name="${escape(path)}" placeholder="${escape(placeholder)}"${split ? ` data-split="${split}"` : ""}${limit ? ` maxlength="${limit}"` : ""}`;
     let input;
     if (values) {
       input = `<select name="${escape(path)}">${values.map(([key, text]) =>
@@ -213,13 +216,17 @@
       : "<strong>拖入文件，或点按选择多个文件</strong><span>每个文件最多 50 MB，每次保存共 160 MB</span>";
     const original = uploads.get(item.file)?.previous || item.file;
     const hint = original?.startsWith("assets/") ? help("更换文件后，分享链接保持不变。更换格式或共用附件时，直接下载地址可能更新。") : "";
+    const previous = uploads.get(item.file)?.originalVersion;
+    const upgrade = previous ? `<label class="check version-bump">
+      <input type="checkbox" data-version-bump ${versionLabel(item) !== previous ? "checked" : ""}>
+      同时升级版本号（当前为 ${escape(previous)}）</label>` : "";
     const pdf = resourceTypes.describe(item).type === "pdf" && localFileURL(item.file);
     const actions = pdf ? `<div class="pdf-actions">
       ${button(icon("eye") + "在线预览", 'data-pdf-preview aria-haspopup="dialog"')}
       <a class="visit" href="${escape(pdf)}" download="${escape(name)}">${icon("download")}下载原文件</a>
     </div>` : "";
     return `<div><label class="upload file-drop">${item.file ? resourceGlyph(item) : icon("upload")}
-      <span>${caption}</span><input name="${path}.file" type="file" aria-label="${action}" ${item.file ? "" : "multiple"}></label>${actions}${hint}</div>`;
+      <span>${caption}</span><input name="${path}.file" type="file" aria-label="${action}" ${item.file ? "" : "multiple"}></label>${upgrade}${actions}${hint}</div>`;
   }
 
   // Each expanded row owns one preview. Files from disk stay local, and file
@@ -414,6 +421,142 @@
     if (await resourceTypes.copy(input.value.trim())) return notice("链接已复制。");
     input.select();
     notice("已选中网址，请手动复制。");
+  }
+
+  const versionLabel = item => item.version?.trim() || "v1.0";
+  const timestamp = new Intl.DateTimeFormat("zh-CN", {
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+  });
+  function resourceTime(value) {
+    const time = Date.parse(value);
+    return Number.isFinite(time) ? timestamp.format(time).replaceAll("/", "-") : "";
+  }
+  function nextVersion(previous) {
+    const bumped = /\d+$/.test(previous)
+      ? previous.replace(/\d+$/, digits => String(BigInt(digits) + 1n).padStart(digits.length, "0"))
+      : previous + ".1";
+    return bumped.length <= 48 ? bumped : "";
+  }
+
+  function versionFields(path, item, exists) {
+    const replacing = uploads.get(item.file)?.originalVersion;
+    const fallback = exists ? "暂无记录" : "保存后记录";
+    return `<details class="resource-versions" data-version-editor="${escape(item.id)}" ${replacing ? "open" : ""}>
+      <summary>${icon("history")}时间与版本</summary>
+      <div class="stack">
+        <div class="bar">
+          <div class="version-dates">
+            <span>创建于 ${resourceTime(item.createdAt) || fallback}</span>
+            <span>更新于 ${resourceTime(item.updatedAt) || fallback}</span>
+          </div>
+          ${exists ? button("查看历史版本", 'data-version-history aria-haspopup="dialog"', "outline") : ""}
+        </div>
+        ${grid(field(path + ".publishedOn", "发布日期", { type: "date", hint: "留空沿用创建日期，仅用于展示。" }),
+          field(path + ".version", "版本号", { limit: 48, placeholder: "例如 v1.1", fallback: "v1.0" }))}
+        ${field(path + ".versionNote", "更新说明", { rows: 2, limit: 2000, placeholder: "这次更新了哪些内容？",
+          hint: "当前版本的说明随资源公开。" })}
+        <div class="version-visibility">
+          ${check(path + ".historyPublic", "向访客公开历史版本")}
+          <p class="minor">保存修改时自动保留上一个版本，版本号相同也会保留。默认仅在本机管理页可见。</p>
+          <p class="minor">发布或导出后，访客可查看全部旧版正文、附件、外链和更新说明。关闭后需重新发布，已下载或缓存的副本无法收回。</p>
+        </div>
+      </div>
+    </details>`;
+  }
+
+  function historyRow(row, index) {
+    const texts = field => ["zh", "en"].map(lang => row[field]?.[lang]
+      ? `<p dir="auto" lang="${lang}">${escape(row[field][lang])}</p>` : "").join("");
+    const source = row.kind === "text" ? `<div class="version-source">${texts("text")}</div>`
+      : row.kind === "link" ? `<p>${escape(row.url)}</p>`
+      : `<p>${escape(row.filename || row.file?.split("/").pop() || "附件")} ${fileSize(row.bytes)}</p>`;
+    return `<details ${index === 0 ? "open" : ""}>
+      <summary><strong>${escape(versionLabel(row))}</strong>
+        <span>${resourceTime(row.updatedAt) || "未记录更新时间"}</span></summary>
+      <div class="version-content">
+        ${texts("title")}${texts("description")}
+        ${row.publishedOn ? `<p>发布日期 ${escape(row.publishedOn)}</p>` : ""}
+        ${row.versionNote ? `<p>更新说明 · ${escape(row.versionNote)}</p>` : ""}
+        ${source}
+        ${button(icon("undo") + "恢复此版本", `data-restore-version="${index}"`, "outline")}
+      </div>
+    </details>`;
+  }
+
+  async function openVersions(item) {
+    if (dirty) return error("请先保存或撤销当前修改，再查看和恢复历史版本。");
+    const dialog = document.createElement("dialog");
+    dialog.id = "version-history";
+    dialog.setAttribute("aria-labelledby", "version-heading");
+    dialog.innerHTML = `<div class="bar">
+        <h2 id="version-heading">历史版本</h2>
+        ${button(icon("close"), 'data-close-history aria-label="关闭"', "icon")}
+      </div>
+      <p>${escape(title(item.title) || item.filename)} · 当前版本 ${escape(versionLabel(item))}</p>
+      <div class="version-list"></div>
+      <div class="version-confirm" hidden>
+        <h3></h3>
+        <p>当前版本会保留在历史中，资源分享链接保持不变。恢复后请重新发布。</p>
+        <div class="row">${button("取消", "data-cancel-restore")}${button("确认恢复", "data-confirm-restore", "primary")}</div>
+      </div>
+      <p role="status">正在读取历史版本…</p>`;
+    const list = dialog.querySelector(".version-list");
+    const status = dialog.querySelector("[role=status]");
+    const close = dialog.querySelector("[data-close-history]");
+    const review = dialog.querySelector(".version-confirm");
+    const cancel = dialog.querySelector("[data-cancel-restore]");
+    const restore = dialog.querySelector("[data-confirm-restore]");
+    close.onclick = () => dialog.close();
+    dialog.oncancel = event => { if (operation) event.preventDefault(); };
+    dialog.onclose = () => dialog.remove();
+    document.body.append(dialog);
+    dialog.showModal();
+    const payload = new FormData();
+    payload.set("id", item.id);
+    payload.set("revision", revision);
+    const result = await postEditor("/api/history", payload);
+    if (!dialog.open) return;
+    if (!result.ok) {
+      status.textContent = messages[result.error] || messages.history_unavailable;
+      return;
+    }
+    const rows = result.history;
+    status.textContent = rows.length ? "" : "暂无历史版本。下次保存修改时会自动保留当前版本。";
+    list.innerHTML = rows.map(historyRow).join("");
+    list.onclick = event => {
+      const target = event.target.closest("[data-restore-version]");
+      if (!target || operation) return;
+      const row = rows[Number(target.dataset.restoreVersion)];
+      const label = [versionLabel(row), resourceTime(row.updatedAt)].filter(Boolean).join(" · ");
+      review.querySelector("h3").textContent = "恢复到 " + label + "？";
+      status.textContent = "";
+      list.hidden = true;
+      review.hidden = false;
+      cancel.focus();
+      cancel.onclick = () => {
+        review.hidden = true;
+        list.hidden = false;
+        status.textContent = "";
+        target.focus();
+      };
+      restore.onclick = async () => {
+        if (operation || dirty) return;
+        payload.set("data", JSON.stringify(saved));
+        payload.set("historyId", row.historyId);
+        close.disabled = cancel.disabled = restore.disabled = true;
+        status.textContent = "正在恢复…";
+        const response = await postSave(payload, "/api/restore");
+        if (!response.ok) {
+          close.disabled = cancel.disabled = restore.disabled = false;
+          status.textContent = messages[response.error] || messages.history_unavailable;
+          return;
+        }
+        dialog.close();
+        applySavedData(response.data);
+        notice("已恢复到 " + label + "。原版本已保留，请重新发布以更新网站。");
+        $(`[data-version-editor="${CSS.escape(item.id)}"] [data-version-history]`)?.focus();
+      };
+    };
   }
 
   // Removed rows are kept outside the draft until a successful full save.
@@ -723,7 +866,9 @@
         const tags = (item.tags || []).map(id => title(draft.resourceTags[id])).filter(Boolean).map(t => "#" + t);
         const format = item.kind === "text" ? (item.markdown ? "Markdown" : "纯文本")
           : item.kind === "link" ? "外部链接" : resourceTypes.describe(item).format;
-        return [name, [category !== name && category, format !== name && format, domain !== name && domain,
+        const updated = resourceTime(item.updatedAt);
+        return [name, [versionLabel(item), updated && "更新于 " + updated.slice(0, 16),
+          category !== name && category, format !== name && format, domain !== name && domain,
           fileSize(item.bytes), tags.join(" ")].filter(Boolean).join(" · ")];
       }
       case "resourceTags":
@@ -747,6 +892,7 @@
   function entries(path) {
     const type = path.split(".").at(-1);
     const records = Object.entries(get(path));
+    const savedIds = type === "resources" && new Set(saved.resources.map(row => row.id));
     const categories = type === "resourceCategories";
     const tags = type === "resourceTags";
     const counts = new Map();
@@ -780,6 +926,7 @@
         </summary>` : `<summary>${summary(type, record)}</summary>`}
         <div class="entry-content stack">
           ${contents(id, type, record)}
+          ${type === "resources" ? versionFields(id, record, savedIds.has(record.id)) : ""}
           ${type === "resources" && record.id && !pendingFile && !draft.profile.settings.hidden.includes("resources")
             ? `<div class="admin-share">${resourceShare.controls(i, "zh")}</div>` : ""}
           <div class="bar">
@@ -797,8 +944,32 @@
     }).join("");
   }
 
+  // Sorting changes the view only. Keep the original form paths and upload owners.
+  function bindResourceOrder() {
+    const select = $("#admin-resource-order");
+    if (!select) return;
+    const list = $(".library-list");
+    const original = [...list.children];
+    select.value = resourceOrder;
+    const apply = () => {
+      resourceOrder = select.value;
+      const [field, direction] = resourceOrder.split("-");
+      const rows = original.map(node => ({ node, time: Date.parse(get(node.dataset.entry)[field]) }));
+      if (field) rows.sort((a, b) => {
+        if (Number.isNaN(a.time)) return Number.isNaN(b.time) ? 0 : 1;
+        if (Number.isNaN(b.time)) return -1;
+        return direction === "asc" ? a.time - b.time : b.time - a.time;
+      });
+      for (const { node } of rows) list.append(node);
+      for (const move of list.querySelectorAll("[data-move]")) move.hidden = !!field;
+    };
+    select.onchange = apply;
+    if (resourceOrder) apply();
+  }
+
   function renderPanel(open = []) {
     for (const entry of filePreviews.keys()) closeFilePreview(entry);
+    const versionEditors = new Set(Array.from(document.querySelectorAll(".resource-versions[open]"), el => el.dataset.versionEditor));
     const [name, , intro, noun, route] = panels[current];
     $("#welcome").hidden = initialized || current !== "profile";
     let body;
@@ -821,6 +992,13 @@
     $("#work").classList.toggle("library", library);
     const bulk = current === "resources" && draft.resources.length
       ? `<div class="batch-actions">
+          <select id="admin-resource-order" aria-label="资源排序">
+            <option value="">手动排序</option>
+            <option value="updatedAt-desc">最近更新</option>
+            <option value="updatedAt-asc">最早更新</option>
+            <option value="createdAt-desc">最近创建</option>
+            <option value="createdAt-asc">最早创建</option>
+          </select>
           ${button(icon("folder") + "批量移动", 'data-batch-move aria-haspopup="dialog"')}
           ${button(icon("trash") + "批量删除", 'data-batch-delete aria-haspopup="dialog"', "danger")}
         </div>` : "";
@@ -833,7 +1011,11 @@
       <div class="intro bar"><p>${intro}${disabled ? " 此栏目已隐藏，可在网站设置中开启。" : ""}</p>${bulk}</div>${undo}
       ${current === "resourceCategories" ? categoryIconOptions() : ""}
       ${library ? `<div class="library-list">${body}</div>` : body}`;
+    if (current === "resources") bindResourceOrder();
     for (const el of document.querySelectorAll("[data-entry]")) el.open = open.includes(el.dataset.entry);
+    for (const el of document.querySelectorAll(".resource-versions")) {
+      if (versionEditors.has(el.dataset.versionEditor)) el.open = true;
+    }
     if (current === "resourceCategories") bindCategorySorting($(".library-list"));
     for (const input of document.querySelectorAll(".resource-link input")) showLinkTarget(input);
     for (const host of document.querySelectorAll("[data-tag-picker]")) {
@@ -1204,6 +1386,8 @@
     const prior = uploads.get(record.file);
     const key = stageUpload(file);
     const upload = uploads.get(key);
+    const original = saved.resources.find(row => row.id === record.id);
+    if (original?.file) upload.originalVersion = versionLabel(original);
     // Keep the original saved path through multiple replacements before saving.
     if (prior?.previous) upload.previous = prior.previous;
     else if (record.file?.startsWith("assets/")) upload.previous = record.file;
@@ -1281,6 +1465,16 @@
   $("#fields").addEventListener("submit", event => event.preventDefault());
   $("#fields").addEventListener("input", event => {
     let input = event.target;
+    if (input.hasAttribute("data-version-bump")) {
+      const row = input.closest("[data-entry]");
+      const previous = uploads.get(get(row.dataset.entry).file).originalVersion;
+      const field = row.querySelector('[name$=".version"]');
+      const upgrade = input.checked;
+      field.value = upgrade ? nextVersion(previous) : previous;
+      row.querySelector(".resource-versions").open = true;
+      input = field;
+      if (upgrade && !field.value) field.focus();
+    }
     if (input.hasAttribute("data-present")) {
       const ongoing = input.checked;
       input = input.closest(".history-end").querySelector('input[type="text"]');
@@ -1320,6 +1514,10 @@
     const entry = input.closest("[data-entry]");
     if (entry) {
       const name = entry.dataset.entry;
+      if (path.endsWith(".version")) {
+        const bump = entry.querySelector("[data-version-bump]");
+        if (bump) bump.checked = text.trim() !== uploads.get(get(name).file).originalVersion;
+      }
       const label = entry.querySelector(".category-summary") || entry.querySelector("summary");
       label.innerHTML = summary(name.split(".").at(-2), get(name));
     }
@@ -1360,6 +1558,7 @@
     const target = event.target.closest("button");
     if (!target || operation) return;
     const { add, remove, move, by, clear } = target.dataset;
+    if (target.hasAttribute("data-version-history")) return openVersions(get(target.closest("[data-entry]").dataset.entry));
     if (target.matches("[data-copy-resource], [data-share]")) {
       const item = get(target.closest("[data-entry]").dataset.entry);
       const site = draft.profile.settings.siteUrl || $('meta[name="share-site"]')?.content;
@@ -1548,6 +1747,17 @@
       }
     }
     for (const [i, resource] of data.resources.entries()) {
+      if (resource.version !== undefined && (resource.version.length > 48 ||
+          /[\p{Cc}\u2028\u2029]/u.test(resource.version))) {
+        return invalid(`resources.${i}.version`, messages.invalid_version);
+      }
+      if (resource.versionNote?.length > 2000) return invalid(`resources.${i}.versionNote`, "更新说明最多 2000 个字符。");
+      if (resource.publishedOn) {
+        const day = Date.parse(resource.publishedOn);
+        if (resource.publishedOn.startsWith("0000") || !Number.isFinite(day) || new Date(day).toISOString().slice(0, 10) !== resource.publishedOn) {
+          return invalid(`resources.${i}.publishedOn`, messages.invalid_date);
+        }
+      }
       if (resource.kind === "link") {
         if (!resourceTypes.webURL(resource.url)) return invalid(`resources.${i}.url`, "请填写有效的 http:// 或 https:// 网址。");
         if (!any(resource.title)) return invalid(`resources.${i}.title`, "请至少填写一种语言的链接标题。");
@@ -1568,6 +1778,10 @@
   }
 
   const messages = {
+    invalid_version: "请填写不超过 48 个字符的版本号，并将更新说明控制在 2000 个字符内。",
+    invalid_date: "请填写有效的发布日期，或留空沿用创建日期。",
+    missing_history: "未找到这个历史版本，请刷新后再试。",
+    history_unavailable: "无法读取历史记录或附件，请检查本机版本备份是否完整。",
     conflict: "项目已被其他窗口更新。请先复制当前修改，再刷新本页并重新填写，避免覆盖新版本。",
     invalid_data: "资料未通过检查，请核对日期、姓名和条目内容。",
     invalid_url: "请检查填写的网址。外链需以 http:// 或 https:// 开头，站内文件请用相对路径。",
@@ -1595,7 +1809,8 @@
           if (Object.hasOwn(saved.resourceCategories, key)) {
             const result = await postSave(categoryRemovalForm(saved, key, revision, destination));
             if (!result.ok) throw Error(messages[result.error] || messages.write_failed);
-            removeResourceCategory(saved, key, destination);
+            saved.resourceCategories = result.data.resourceCategories;
+            syncSavedResources(result.data.resources);
           }
           removeDraftCategory(key, destination);
           renderPanel(openEntries());
@@ -1608,9 +1823,14 @@
         : "草稿已暂存在此浏览器。点「添加资源 → 写纯文本」继续写。"),
       onSave: async (entry, lang, newCategory, selectedTags) => {
         // Commit only this text and the labels it needs. Leave other edits in the draft.
-        const merge = rows => rows.some(row => row.id === entry.id)
-          ? rows.map(row => row.id === entry.id ? entry : row) : [entry, ...rows];
-        const data = { ...saved, resources: merge(saved.resources) };
+        const original = draft.resources.find(row => row.id === entry.id);
+        const record = { ...entry };
+        for (const key of ["version", "publishedOn", "versionNote", "historyPublic"]) {
+          if (original?.[key] !== undefined && !Object.hasOwn(record, key)) record[key] = original[key];
+        }
+        const merge = (rows, next) => rows.some(row => row.id === next.id)
+          ? rows.map(row => row.id === next.id ? next : row) : [next, ...rows];
+        const data = { ...saved, resources: merge(saved.resources, record) };
         const changed = ["resources"];
         const addedTags = Object.entries(selectedTags).filter(([id]) => !Object.hasOwn(saved.resourceTags, id));
         if (addedTags.length) {
@@ -1630,7 +1850,7 @@
         payload.set("data", JSON.stringify(data));
         const result = await postSave(payload);
         if (!result.ok) throw Error(messages[result.error] || messages.write_failed);
-        saved.resources = result.data.resources;
+        syncSavedResources(result.data.resources);
         saved.resourceCategories = result.data.resourceCategories;
         saved.resourceTags = result.data.resourceTags;
         for (const [id, label] of addedTags) draft.resourceTags[id] ??= { ...label };
@@ -1638,7 +1858,7 @@
           categories[key] = structuredClone(saved.resourceCategories[key]);
           draft.resourceCategories = { [key]: categories[key], ...draft.resourceCategories };
         }
-        draft.resources = merge(draft.resources);
+        draft.resources = merge(draft.resources, structuredClone(saved.resources.find(row => row.id === entry.id)));
         previewLanguage = lang;
         const index = draft.resources.findIndex(row => row.id === entry.id);
         renderPanel(["resources." + index]);
@@ -1646,6 +1866,28 @@
         showPreview();
       }
     });
+  }
+
+  // A writer save or category move may timestamp several saved rows. Update
+  // their server fields without committing drafts or undoing staged deletions.
+  function syncSavedResources(rows) {
+    const before = new Map(saved.resources.map(row => [row.id, row]));
+    const after = new Map(rows.map(row => [row.id, row]));
+    saved.resources = rows;
+    function sync(row) {
+      const original = before.get(row.id);
+      const next = after.get(row.id);
+      if (!original || !next) return row;
+      const result = structuredClone(next);
+      for (const key of new Set([...Object.keys(original), ...Object.keys(row)])) {
+        if (JSON.stringify(row[key]) === JSON.stringify(original[key])) continue;
+        if (Object.hasOwn(row, key)) result[key] = row[key];
+        else delete result[key];
+      }
+      return result;
+    }
+    draft.resources = draft.resources.map(sync);
+    for (const batch of deletions) for (const entry of batch) entry.item = sync(entry.item);
   }
 
   async function save() {
@@ -1668,28 +1910,35 @@
     if (size > saveLimit) return error(messages.too_large);
     const result = await postSave(payload);
     if (!result.ok) return error(messages[result.error] || messages.write_failed);
-    Object.assign(saved, result.data);
+    applySavedData(result.data);
+    return true;
+  }
+
+  function applySavedData(data) {
+    Object.assign(saved, data);
     draft = structuredClone(saved);
     closeFiles();
     renderPanel(openEntries());
     showPreview();
     updateStatus();
-    return true;
   }
 
-  async function postSave(payload) {
+  async function postEditor(url, payload) {
+    try {
+      const response = await fetch(url, {
+        method: "POST", headers: { "X-Editor-Token": token }, body: payload
+      });
+      return await response.json();
+    } catch {
+      return { ok: false, error: "offline" };
+    }
+  }
+
+  async function postSave(payload, url = "/api/save") {
     operation = "正在保存…";
     error("");
     updateStatus();
-    let result;
-    try {
-      const response = await fetch("/api/save", {
-        method: "POST", headers: { "X-Editor-Token": token }, body: payload
-      });
-      result = await response.json();
-    } catch {
-      result = { ok: false, error: "offline" };
-    }
+    const result = await postEditor(url, payload);
     operation = "";
     if (result.ok) {
       revision = result.revision;

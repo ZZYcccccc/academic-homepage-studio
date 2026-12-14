@@ -5,7 +5,10 @@ import { publicFiles } from "../tools/export.mjs";
 import { checkedExport, revision } from "../tools/store.mjs";
 
 function sample() {
-  return JSON.parse(readFileSync(new URL("../tools/example/data.json", import.meta.url), "utf8"));
+  const data = JSON.parse(readFileSync(new URL("../tools/example/data.json", import.meta.url), "utf8"));
+  // Keep this order test independent of timestamps in the working site's matching example IDs.
+  for (const row of data.resources) row.id = "pin-test-" + row.id;
+  return data;
 }
 
 function build(data) {

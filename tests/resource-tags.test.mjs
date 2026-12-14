@@ -19,6 +19,7 @@ async function fixture(t) {
   const path = name => join(root, name);
   for (const name of ["tools", "content", "assets/resources"]) mkdirSync(path(name), { recursive: true });
   copyFileSync(new URL("../assets/resource-ids.js", import.meta.url), path("assets/resource-ids.js"));
+  copyFileSync(new URL("../tools/versions.mjs", import.meta.url), path("tools/versions.mjs"));
   copyFileSync(new URL("../tools/store.mjs", import.meta.url), path("tools/store.mjs"));
   const store = await import(pathToFileURL(path("tools/store.mjs")).href);
   const data = JSON.parse(readFileSync(new URL("../tools/example/data.json", import.meta.url), "utf8"));
@@ -54,14 +55,16 @@ test("first tag save appends a registry without disturbing legacy declarations o
   await saveProject(form(["resourceCategories", "resources"]));
   const saved = declarations(read());
   assert.deepEqual(saved.resourceCategories.other, { ...other, icon: "🧑‍🎓" });
-  assert.deepEqual(saved.resources, data.resources);
+  const content = rows => rows.map(({ createdAt, updatedAt, version, ...rest }) => rest);
+  assert.deepEqual(content(saved.resources), data.resources);
   data.resourceTags["tag-ai"] = { zh: "人工智能" };
   await saveProject(form(["resourceTags"]));
   assert.deepEqual(declarations(read()), { ...saved, resourceTags: data.resourceTags });
   data.resourceTags = {};
   data.resources = [file, note];
   await saveProject(form(["resourceTags", "resources"]));
-  assert.deepEqual(declarations(read()), { ...saved, resourceTags: {}, resources: data.resources });
+  const after = declarations(read());
+  assert.deepEqual({ ...after, resources: content(after.resources) }, { ...saved, resourceTags: {}, resources: data.resources });
   assert.equal(readFileSync(path(file.file), "utf8"), "original");
 });
 

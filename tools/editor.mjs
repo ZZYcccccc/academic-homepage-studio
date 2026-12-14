@@ -9,7 +9,7 @@ import { Script } from "node:vm";
 import { exportSite } from "./export.mjs";
 import { createPublisher, publishedBase } from "./publish.mjs";
 import { atomicWrite, attachment, checkedExport, exampleDraft, existing, fail, maxFile, revision,
-  saveProject, stringifyContent, writeAttachment } from "./store.mjs";
+  previewHistory, restoreVersion, saveProject, stringifyContent, versionHistory, writeAttachment } from "./store.mjs";
 
 export const project = createHash("sha256").update(realpathSync(resolve(import.meta.dirname, ".."))).digest("hex");
 const token = randomUUID();
@@ -41,6 +41,17 @@ async function serve(req, res) {
     name = name.slice("preview/".length) || "index.html";
     if (name.startsWith("tools/")) fail(404, "not_found");
     res.setHeader("Content-Security-Policy", "frame-ancestors 'self'");
+    if (name === "content/resources.js") {
+      res.setHeader("Content-Type", "text/javascript; charset=utf-8");
+      return res.end(req.method === "HEAD" ? undefined : previewHistory().source);
+    }
+  }
+  if (name.startsWith("assets/history/")) {
+    const read = preview && previewHistory().downloads.get(name);
+    if (!read) fail(404, "not_found");
+    res.setHeader("Content-Type", "application/octet-stream");
+    res.setHeader("Content-Disposition", "attachment");
+    return res.end(req.method === "HEAD" ? undefined : read());
   }
   if (!preview && (name === "admin" || name === "admin/")) {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
@@ -110,11 +121,13 @@ async function handleForm(req, kind, res) {
   const size = Number(req.headers["content-length"]);
   if (!Number.isSafeInteger(size) || size < 1 ||
       !req.headers["content-type"]?.startsWith("multipart/form-data;")) fail(400, "invalid_form");
-  const limit = ["save", "export"].includes(kind) ? 160 * 1024 * 1024 : maxFile + 1024 * 1024;
+  const limit = ["save", "export", "restore"].includes(kind) ? 160 * 1024 * 1024 : maxFile + 1024 * 1024;
   if (size > limit) fail(413, "too_large");
   const form = await new Response(req, { headers: { "content-type": req.headers["content-type"] } })
     .formData().catch(() => fail(400, "invalid_form"));
   if (kind === "save") return saveProject(form);
+  if (kind === "history") return versionHistory(form);
+  if (kind === "restore") return restoreVersion(form);
   if (kind === "export") return exportSite(res, checkedExport(form), await publishedBase());
   if (kind === "publish") return publish(form);
   const text = key => typeof form.get(key) === "string" ? form.get(key).trim() : "";
@@ -141,7 +154,9 @@ async function handleForm(req, kind, res) {
     if (!title.en && !title.zh) title.en = title.zh = filename;
     const path = writeAttachment(upload);
     try {
-      prepend(kind, { id, category, pinned, keywords: text("keywords"), title, description: pair("description"),
+      const stamp = new Date().toISOString();
+      prepend(kind, { id, createdAt: stamp, updatedAt: stamp, version: "v1.0",
+        category, pinned, keywords: text("keywords"), title, description: pair("description"),
         file, filename, bytes: bytes.length }, categoryLabel);
     } catch (error) {
       unlinkSync(path);
@@ -161,7 +176,8 @@ export function createEditorServer() {
     try {
       if (req.headers.host !== host) fail(403, "forbidden");
       if (req.method === "GET" || req.method === "HEAD") return await serve(req, res);
-      if (req.method !== "POST" || !["/api/news", "/api/resources", "/api/save", "/api/example", "/api/export", "/api/publish"].includes(req.url)) fail(404, "not_found");
+      if (req.method !== "POST" || !["/api/news", "/api/resources", "/api/save", "/api/history", "/api/restore",
+        "/api/example", "/api/export", "/api/publish"].includes(req.url)) fail(404, "not_found");
       if (req.headers.origin !== "http://" + host || req.headers["x-editor-token"] !== token) {
         fail(403, "forbidden");
       }

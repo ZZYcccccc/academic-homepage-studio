@@ -61,6 +61,17 @@ The management interface is in Chinese. The controls below are listed by their o
 
 To update your CV, expand **个人简历（CV）** and choose **更换文件** (Replace file). Select one file. Update the employment and education sections separately.
 
+### Dates and versions
+
+In [Resources](http://127.0.0.1:4173/admin/#resources), expand an entry and open **时间与版本**. The editor timestamps new resources and updates the edited entry when you save changes to its content, labels or attachment. Reordering the list or toggling history visibility does not create a new version. For older projects without creation dates, the first edit uses the previous resource data file's modification time as an estimate.
+
+1. **Publication date** defaults to the creation date. A manual date controls the displayed calendar day only. It does not schedule publication. Visitors can sort by creation or update time in either direction. Default order restores pins and manual ordering.
+2. **Version** starts at `v1.0` and accepts custom labels. The current release note is public. When replacing a file, keep the label or choose an upgrade and edit the suggested value. Either option preserves the previous version.
+3. **Restore a version** after saving or discarding pending edits. Select **查看历史版本**, choose **恢复此版本**, then confirm. The old content becomes current and the previous current version remains available. The original creation time, permanent link and history visibility stay unchanged. A deleted category falls back to Other and removed tags are omitted. Publish again to update the site.
+4. **Public history** starts off. Enabling **向访客公开历史版本** and publishing or exporting makes all retained versions of that resource available, including old text, attachments, URLs and release notes. Disable it and publish again to remove historical downloads from the current deployment. Git history, caches and downloaded copies may still contain previous releases.
+
+Back up the project's hidden `.homepage-history/` folder when moving computers. Git and website exports exclude that directory. Link history records each previous URL. External sites can still change their own pages. Replace attachments through the editor so it can preserve the previous file before writing the new one.
+
 ### Share a resource
 
 Select the title of a file, article or external link to open its own page. From the list, the detail page or the expanded entry in the editor, choose **Copy share link** (复制分享链接). **Link copied** confirms that the page URL is on the clipboard. Choose **Share and QR code → Save QR code** (分享与二维码 → 保存二维码) to download a PNG.

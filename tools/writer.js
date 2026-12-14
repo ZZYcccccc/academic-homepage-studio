@@ -70,6 +70,14 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
         <label>关键词<input id="write-keys" type="text" autocomplete="off" placeholder="例如 Python、统计学"></label>
         <label><span id="write-desc-label">摘要</span><textarea id="write-desc" rows="4" placeholder="留空时使用正文开头"></textarea></label>
         <label class="write-pin"><input id="write-pinned" type="checkbox">置顶这份资源</label>
+        <details class="write-release">
+          <summary>时间与版本</summary>
+          <label>发布日期<input id="write-date" type="date" min="0001-01-01" max="9999-12-31">
+            <small>留空沿用创建日期。此项只影响显示。</small></label>
+          <label>版本号<input id="write-version" maxlength="48" placeholder="v1.0"></label>
+          <label>更新说明（随当前版本公开）<textarea id="write-note" rows="3" maxlength="2000"></textarea></label>
+          <small>保存后可在资源管理中查看或恢复历史版本。</small>
+        </details>
         <p>可只写一种语言。发布后，访客可以在线阅读或下载 TXT 文件。</p>
         <button id="write-reset">舍弃未保存的修改</button>
       </aside>
@@ -266,11 +274,16 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
     picker.reset(record?.category, newCategory);
     tagPicker.reset(record?.tags, pendingTags, pendingText);
     keywords.value = record?.keywords || "";
+    $("#write-version").value = record?.version || "v1.0";
+    $("#write-date").value = record?.publishedOn || "";
+    $("#write-note").value = record?.versionNote || "";
   }
   function read() {
     const values = pair => ({ zh: pair.zh.value, en: pair.en.value });
     const ids = tagPicker.ids();
     return { id, kind: "text", title: values(titles), text: values(bodies), ...(ids.length ? { tags: ids } : {}),
+      version: $("#write-version").value.trim() || "v1.0", publishedOn: $("#write-date").value,
+      versionNote: $("#write-note").value.trim(), ...(item?.historyPublic ? { historyPublic: true } : {}),
       ...(formatted.checked ? { markdown: true } : {}),
       description: { ...descriptions }, category: cat.value, keywords: keywords.value, pinned: pinned.checked };
   }
@@ -285,7 +298,8 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
       const pendingTags = Object.fromEntries(Object.entries(tagPicker.labels())
         .filter(([id]) => !Object.hasOwn(removal.saved.resourceTags, id)));
       const baseLabels = base && { category: base.category || "other", tags: base.tags || [] };
-      localStorage.setItem(key, JSON.stringify({ record: read(), lang, baseLabels, newCategory: picker.newCategory(),
+      const release = { version: base?.version || "v1.0", publishedOn: base?.publishedOn || "", versionNote: base?.versionNote || "" };
+      localStorage.setItem(key, JSON.stringify({ record: read(), lang, baseLabels, release, newCategory: picker.newCategory(),
         pendingTags, pendingText: tagPicker.pendingText() }));
       cached = true;
       setState("草稿已暂存于此浏览器", "draft");
@@ -345,6 +359,12 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
   }
   async function save() {
     if (saving) return;
+    if (!$("#write-date").validity.valid) {
+      setOptions(true);
+      $(".write-release").open = true;
+      $("#write-date").reportValidity();
+      return;
+    }
     tagPicker.commit();
     const record = read();
     for (const [field, label] of [["title", "标题"], ["text", "正文"]]) {
@@ -478,6 +498,9 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
   const restored = recovery?.record?.kind === "text";
   const source = restored ? recovery.record : item;
   if (restored && item) {
+    for (const key of ["version", "publishedOn", "versionNote"]) {
+      if (!recovery.release || source[key] === recovery.release[key]) source[key] = item[key];
+    }
     // The manager may have moved the resource or merged tags while the draft was closed.
     const previous = recovery.baseLabels;
     if (!recovery.newCategory && (source.category === previous?.category || !Object.hasOwn(categories, source.category))) {

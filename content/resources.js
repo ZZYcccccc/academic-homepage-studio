@@ -38,7 +38,10 @@ const resources = [
       "zh": "中英文双语示例，包含教育经历、职业经历、学术论文和教学情况。"
     },
     "file": "assets/resources/yichen-lin-cv.pdf",
-    "bytes": 143372
+    "bytes": 143372,
+    "createdAt": "2026-12-12T08:29:43.000Z",
+    "updatedAt": "2026-12-14T03:39:27.000Z",
+    "version": "v1.0"
   },
   {
     "id": "literature-notes",
@@ -58,7 +61,10 @@ const resources = [
       "zh": "用 16 个中英双语字段记录研究问题、关键假设、主要发现和证据所在页码。"
     },
     "file": "assets/resources/literature-notes.csv",
-    "bytes": 538
+    "bytes": 538,
+    "createdAt": "2026-12-12T08:29:43.000Z",
+    "updatedAt": "2026-12-14T03:39:27.000Z",
+    "version": "v1.0"
   },
   {
     "id": "reproducibility-checklist",
@@ -76,7 +82,10 @@ const resources = [
       "zh": "分享研究项目前，逐项核对数据来源、运行环境、分析步骤和复现结果。"
     },
     "file": "assets/resources/reproducibility-checklist.md",
-    "bytes": 1834
+    "bytes": 1834,
+    "createdAt": "2026-12-12T08:29:43.000Z",
+    "updatedAt": "2026-12-14T03:39:27.000Z",
+    "version": "v1.0"
   },
   {
     "id": "seminar-notes",
@@ -95,7 +104,11 @@ const resources = [
       "zh": "按报告观点、支撑证据和现场讨论整理笔记，记录会后值得跟进的问题。"
     },
     "file": "assets/resources/seminar-notes.md",
-    "bytes": 1616
+    "bytes": 1616,
+    "createdAt": "2026-12-12T08:29:43.000Z",
+    "updatedAt": "2026-12-14T06:38:51.000Z",
+    "version": "v1.1",
+    "versionNote": "新增行内公式与多行推导示例。\nAdded inline math and a multi-line derivation."
   },
   {
     "id": "homepage-studio",
@@ -113,6 +126,9 @@ const resources = [
       "zh": "查看这套双语学术主页的源代码和搭建指南。"
     },
     "url": "https://github.com/ZZYcccccc/academic-homepage-studio",
-    "keywords": "GitHub 源码 个人主页 教程"
+    "keywords": "GitHub 源码 个人主页 教程",
+    "createdAt": "2026-12-14T04:02:26.000Z",
+    "updatedAt": "2026-12-14T04:02:26.000Z",
+    "version": "v1.0"
   }
 ];

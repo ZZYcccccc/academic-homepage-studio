@@ -46,6 +46,7 @@ The site opens in **Modern** by default. In the top bar, choose the left layout 
 - **Resources** combines search with category, type, format and tag filters. Match all or any selected tags. Visitors can open links, preview documents, code and media, read Markdown, copy the source or download files. Pinned resources appear first on this page only.
 - **[LaTeX math](docs/guide.en.md#latex-math)** renders offline in Markdown. Preview equations as you type and click any formula to copy its source.
 - **[Share a resource](docs/guide.en.md#share-a-resource)** by selecting its title and copying the page link or downloading a QR code. The link stays the same when you rename the entry, change its category or replace its file.
+- **[Dates and versions](docs/guide.en.md#dates-and-versions)** track creation and update times. Sort by either date, set a publication date, write release notes and restore older files or text. History stays private on your computer by default.
 - **[PDF reader](docs/guide.en.md#read-a-pdf)** opens in place with page navigation, highlighted search results, zoom, full screen and the original download. Closing it restores the filtered list.
 
 Try searching for `treatment` and selecting `2025` in the sample research page.

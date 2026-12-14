@@ -36,7 +36,7 @@ async function fixture(t) {
     } else writeFileSync(file, name);
   }
   mkdirSync(join(root, "tools"));
-  for (const module of ["store","export","share","share-image","publish","publish-sync","publish-access"]) {
+  for (const module of ["store","versions","export","share","share-image","publish","publish-sync","publish-access"]) {
     const name = "tools/" + module + ".mjs";
     copyFileSync(new URL("../" + name, import.meta.url),join(root, name));
   }

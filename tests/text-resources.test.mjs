@@ -25,6 +25,7 @@ async function fixture(t) {
     mkdirSync(path(folder), { recursive: true });
   }
   copyFileSync(new URL("../assets/resource-ids.js", import.meta.url), path("assets/resource-ids.js"));
+  copyFileSync(new URL("../tools/versions.mjs", import.meta.url), path("tools/versions.mjs"));
   copyFileSync(new URL("../tools/store.mjs", import.meta.url), path("tools/store.mjs"));
   const store = await import(pathToFileURL(path("tools/store.mjs")).href);
   const data = JSON.parse(readFileSync(new URL("../tools/example/data.json", import.meta.url), "utf8"));
@@ -47,14 +48,19 @@ test("text can be saved, exported, edited and removed alongside an existing atta
   const { path, form, saveProject, checkedExport } = await fixture(t);
   const rows = (await saveProject(form([note, legacy]))).data.resources;
   assert.match(rows[1].id, /^legacy-/);
-  assert.deepEqual(rows, [note, { ...legacy, id: rows[1].id }]);
+  assert.ok(Number.isFinite(Date.parse(rows[0].createdAt)));
+  assert.deepEqual(rows, [{ ...note, version: "v1.0", createdAt: rows[0].createdAt, updatedAt: rows[0].createdAt },
+    { ...legacy, id: rows[1].id }]);
   assert.deepEqual(entries(readFileSync(path(resourceScript))), rows);
   const files = publicFiles(checkedExport(form(rows)));
   assert.deepEqual(entries(files.get(resourceScript)), rows);
   assert.deepEqual([...files.keys()].filter(key => key.startsWith("assets/resources/")), [legacy.file]);
   const edited = { ...note, title: { zh: "改题" }, text: { en: "Changed" } };
-  await saveProject(form([edited, legacy]));
-  assert.deepEqual(entries(readFileSync(path(resourceScript))), [edited, rows[1]]);
+  const result = await saveProject(form([edited, legacy]));
+  const updatedAt = result.data.resources[0].updatedAt;
+  assert.ok(updatedAt > rows[0].updatedAt);
+  assert.deepEqual(entries(readFileSync(path(resourceScript))), [
+    { ...edited, version: "v1.0", createdAt: rows[0].createdAt, updatedAt }, rows[1]]);
   await saveProject(form([legacy]));
   assert.deepEqual(entries(readFileSync(path(resourceScript))), [rows[1]]);
   assert.equal(readFileSync(path(legacy.file), "utf8"), "Unchanged");

@@ -567,6 +567,15 @@ function resourceCategoryPicker(select, button, categories, removal) {
           ${alternate.body}
           ${post ? "" : `<label>${t("Keywords (optional)", "关键词（选填）")}
             <input name="keywords" placeholder="${t("e.g. Python, statistics", "例如 Python、统计学")}">
+          </label>
+          <div class="editor-row">
+            <label>${t("Publication date (optional)", "发布日期（选填）")}
+              <input name="publishedOn" type="date" min="0001-01-01" max="9999-12-31">
+            </label>
+            <label>${t("Version", "版本号")}<input name="version" maxlength="48" value="v1.0"></label>
+          </div>
+          <label>${t("Release notes (public)", "更新说明（公开）")}
+            <textarea name="versionNote" maxlength="2000" rows="2"></textarea>
           </label>${pin}`}
         </div>
         ${post ? `<label>${t("Related link (optional)", "相关链接（选填）")}
@@ -658,6 +667,8 @@ function resourceCategoryPicker(select, button, categories, removal) {
         restart_editor: t("Restart the local editor and refresh this page.", "请重启本机编辑器并刷新页面。"),
         conflict: t("This project changed in another tab. Refresh and try again.", "其他窗口更新了项目，请刷新后重试。"),
         invalid_news: t("Enter a title, body and valid date.", "请填写标题、正文和有效日期。"),
+        invalid_date: t("Check the publication date.", "请检查发布日期。"),
+        invalid_version: t("Check the version and release notes.", "请检查版本号及更新说明。"),
         invalid_url: t("Use a full http:// or https:// link.", "请使用以 http:// 或 https:// 开头的完整链接。"),
         missing_file: t("Choose a file to upload.", "请选择一个文件。"),
         too_large: t("Up to 50 MB per file and 160 MB per save. Split large batches.", "单个文件最大 50 MB，合计不超过 160 MB。请分批上传。"),
@@ -691,6 +702,8 @@ function resourceCategoryPicker(select, button, categories, removal) {
         const pair = key => ({ zh: data.get(key + "Zh").trim(), en: data.get(key + "En").trim() });
         const category = data.get("category");
         const shared = { category, description: pair("description"),
+          version: data.get("version").trim() || "v1.0", publishedOn: data.get("publishedOn"),
+          versionNote: data.get("versionNote").trim(),
           keywords: data.get("keywords").trim(), pinned: data.has("pinned"), ...(tags.length ? { tags } : {}) };
         const files = data.getAll("file");
         const payload = new FormData();

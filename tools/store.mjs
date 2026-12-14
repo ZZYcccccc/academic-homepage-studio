@@ -5,6 +5,7 @@ import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, realpathS
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { Script } from "node:vm";
 import resourceIds from "../assets/resource-ids.js";
+import { createVersions, savedResources } from "./versions.mjs";
 
 const root = realpathSync(resolve(import.meta.dirname, ".."));
 export const maxFile = 50 * 1024 * 1024;
@@ -15,6 +16,7 @@ const scripts = {
   "content/resources.js": ["resourceCategories", "resourceTags", "resources"]
 };
 const keys = Object.values(scripts).flat();
+const versions = createVersions({ root, existing, folder, maxFile, fail });
 
 export function fail(status, code) {
   throw Object.assign(new Error(code), { status });
@@ -171,6 +173,7 @@ function validate(data) {
   validateResourceLabels(resourceCategories, resourceTags);
   const resourcePaths = new Set();
   for (const item of resources) {
+    versions.validate(item);
     requireData(item.tags === undefined || (strings(item.tags) && new Set(item.tags).size === item.tags.length
       && item.tags.every(id => Object.hasOwn(resourceTags, id))));
     requireData((item.description === undefined || pair(item.description))
@@ -233,10 +236,78 @@ function sameFile(file, bytes) {
 }
 
 export function checkedExport(form) {
-  if (form.get("revision") !== revision()) fail(409, "conflict");
+  const files = snapshot();
+  if (form.get("revision") !== revision(files)) fail(409, "conflict");
   const data = parse(form.get("data"));
   validate(data);
+  // Sharing history requires explicit consent in the saved project, even if
+  // the client submits its own history or tries to opt in at export time.
+  const rows = new Map(savedResources(files["content/resources.js"]).map(row => [row.id, row]));
+  data.publicHistory = new Map();
+  for (const item of data.resources) {
+    const saved = rows.get(item.id);
+    if (saved) {
+      for (const key of ["createdAt", "updatedAt", "version", "versionNote", "publishedOn"]) {
+        if (saved[key]) item[key] = saved[key];
+        else delete item[key];
+      }
+    }
+    if (saved?.historyPublic === true && item.historyPublic === true && !data.profile.settings?.hidden?.includes("resources")) {
+      data.publicHistory.set(item.id, versions.visible(saved));
+    }
+  }
   return data;
+}
+
+export function versionHistory(form) {
+  const before = snapshot();
+  if (form.get("revision") !== revision(before)) fail(409, "conflict");
+  const id = form.get("id");
+  if (!savedResources(before["content/resources.js"]).some(item => item.id === id)) fail(404, "missing_history");
+  return { history: versions.list(id) };
+}
+
+export function restoreVersion(form) {
+  const before = snapshot();
+  if (form.get("revision") !== revision(before)) fail(409, "conflict");
+  const data = parse(form.get("data"));
+  validate(data);
+  const id = form.get("id");
+  data.resources = savedResources(before["content/resources.js"]);
+  const index = data.resources.findIndex(row => row.id === id);
+  if (index < 0) fail(404, "missing_history");
+  const current = data.resources[index];
+  const { item, attachment } = versions.restore(id, form.get("historyId"));
+  if (current.historyPublic === true) item.historyPublic = true;
+  if (item.category && !Object.hasOwn(data.resourceCategories, item.category)) item.category = "other";
+  if (item.tags) item.tags = item.tags.filter(key => Object.hasOwn(data.resourceTags || {}, key));
+  const payload = new FormData();
+  if (attachment) {
+    item.file = "upload:" + randomUUID();
+    payload.set(item.file, attachment);
+    if (current.file) payload.set("replace:" + item.file, current.file);
+  }
+  data.resources[index] = item;
+  payload.set("data", JSON.stringify(data));
+  payload.set("changed", '["resources"]');
+  payload.set("revision", form.get("revision"));
+  return saveProject(payload, id);
+}
+
+export function previewHistory() {
+  const source = readFileSync(existing("content/resources.js"), "utf8");
+  const rows = savedResources(source);
+  const downloads = new Map();
+  const history = [];
+  for (const row of rows) {
+    if (row.historyPublic !== true) continue;
+    const visible = versions.visible(row);
+    for (const [path, read] of visible.files) downloads.set(path, read);
+    if (visible.history.length) history.push([row.id, visible.history]);
+  }
+  const append = history.length ? "\nfor (const [id, history] of " + stringifyContent(history) +
+    ") { const item = resources.find(row => row.id === id); if (item) item.history = history; }\n" : "";
+  return { source: source + append, downloads };
 }
 
 const safeExtension = /^\.(pdf|docx?|pptx?|xlsx?|odt|ods|odp|csv|tsv|txt|md|zip|gz|7z|png|jpe?g|webp|gif|avif|bmp|mp4|m4v|mov|webm|ogv|mp3|wav|ogg|oga|m4a|aac|flac|opus)$/;
@@ -373,13 +444,7 @@ function retainResourceURLs(before, data, uploads) {
   const candidates = uploads.filter(file => string(file.previous)
     && /^assets\/resources\/[^./][^/]*$/.test(file.previous) && !/[\\%?#:*"<>|\p{Cc}]/u.test(file.previous));
   if (!candidates.length) return;
-  const source = before["content/resources.js"];
-  const array = /^const[ \t]+resources[ \t]*=\s*(\[[\s\S]*?\]);[ \t]*(?:\/\/.*)?$/m.exec(source)?.[1];
-  if (!array) return;
-  let rows;
-  try { rows = JSON.parse(array.replace(/,\s*\]$/, "]")); } catch { return; }
-  if (!records(rows)) return;
-  resourceIds.ensure(rows);
+  const rows = savedResources(before["content/resources.js"]);
   const old = referenceText(Object.values(before).join("\n"));
   const remaining = referenceText(JSON.stringify(data));
   for (const upload of candidates) {
@@ -447,7 +512,7 @@ export function atomicWrite(file, contents) {
 }
 
 // No await between version check and commit. A second tab or quick save cannot interleave.
-function commit(before, after, uploads) {
+function commit(before, after, uploads, previous) {
   const changedFiles = Object.keys(scripts).filter(file => before[file] !== after[file]);
   if (!changedFiles.length && !uploads.length) return;
   const destination = join(folder(".homepage-backups"), new Date().toISOString().replaceAll(":", "-")
@@ -455,6 +520,7 @@ function commit(before, after, uploads) {
   mkdirSync(destination, { mode: 0o700 });
   const undo = [];
   try {
+    versions.archive(previous, undo);
     for (const file of changedFiles) {
       const path = join(destination, file);
       mkdirSync(dirname(path), { recursive: true });
@@ -496,14 +562,14 @@ function commit(before, after, uploads) {
   }
 }
 
-export async function saveProject(form) {
+export async function saveProject(form, restoreId) {
   const data = parse(form.get("data"));
   const requested = parse(form.get("changed"));
   requireData(record(data) && strings(requested) && requested.every(key => keys.includes(key)));
   const changed = new Set(requested);
   if (changed.has("resourceTags")) requireData(record(data.resourceTags));
   if (changed.has("resources") && records(data.resources)) {
-    resourceIds.ensure(data.resources, item => item.file?.startsWith?.("upload:")
+    resourceIds.ensure(data.resources, item => string(item.file) && item.file.startsWith("upload:")
       ? form.get("replace:" + item.file) || randomUUID() : item.file);
   }
   const uploads = await prepareFiles(form, data, changed).catch(error => {
@@ -514,10 +580,12 @@ export async function saveProject(form) {
   const before = snapshot();
   if (form.get("revision") !== revision(before)) fail(409, "conflict");
   retainResourceURLs(before, data, uploads);
+  const previous = changed.has("resources")
+    ? versions.changes(before["content/resources.js"], data.resources, uploads, restoreId) : [];
   const after = { ...before };
   for (const [file, names] of Object.entries(scripts)) {
     if (names.some(key => changed.has(key))) after[file] = render(file, before[file], data, changed);
   }
-  commit(before, after, uploads);
+  commit(before, after, uploads, previous);
   return { revision: revision(after), data };
 }

@@ -317,7 +317,8 @@ summary[data-category-key] { cursor: grab; }
 summary[data-category-key].dragging { opacity: .45; }
 .library-list .entry.insert-before { box-shadow: inset 0 2px var(--accent); }
 .library-list .entry.insert-after { box-shadow: inset 0 -2px var(--accent); }
-.batch-actions { display: flex; align-items: center; gap: 6px; margin: -4px -8px; }
+.batch-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: -4px -8px; }
+#admin-resource-order { width: auto; min-height: 34px; font-size: 13px; padding: 5px 8px; margin-left: 8px; }
 .batch-actions button { font-size: 13px; min-height: 38px; padding-inline: 8px; }
 .batch-actions button:not(.danger), .delete-pending button { color: var(--accent); }
 .batch-actions svg { width: 16px; height: 16px; }
@@ -355,16 +356,50 @@ summary[data-category-key].dragging { opacity: .45; }
 }
 .resource-link [data-open-link]:hover { text-decoration: underline; }
 .resource-link .row svg { width: 15px; height: 15px; }
-.resource-more > summary {
+:is(.resource-more, .resource-versions) > summary {
   display: flex; gap: 6px; align-items: center; list-style: none;
   color: var(--accent); font-size: 14px; cursor: pointer; padding: 6px 0;
 }
-.resource-more > summary::after {
+:is(.resource-more, .resource-versions) > summary::after {
   content: ""; width: 6px; height: 6px; border: solid currentColor;
   border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); margin: 0 2px 3px;
 }
-.resource-more[open] > summary::after { transform: rotate(225deg); margin-bottom: -3px; }
-.resource-more > .stack { margin-top: 9px; }
+:is(.resource-more, .resource-versions)[open] > summary::after { transform: rotate(225deg); margin-bottom: -3px; }
+:is(.resource-more, .resource-versions) > .stack { margin-top: 9px; }
+.resource-versions { border-top: 1px solid var(--line); padding-top: 8px; }
+.resource-versions > summary { gap: 8px; min-height: 40px; }
+.resource-versions > .stack { padding-bottom: 8px; }
+.version-dates { display: flex; gap: 4px 20px; flex-wrap: wrap; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.version-bump { margin-top: 8px; }
+.version-visibility .minor { color: var(--muted); }
+.version-visibility:has(input:checked) p:first-of-type, .version-visibility:has(input:not(:checked)) p:last-of-type { display: none; }
+.version-visibility p:last-of-type { color: var(--danger); }
+#version-history {
+  width: min(550px, 100% - 24px); max-height: calc(100dvh - 40px);
+  padding: clamp(14px, 4vw, 22px); border: 1px solid var(--line); border-radius: 20px;
+  color: var(--ink); background: var(--surface); box-shadow: var(--shadow);
+  overflow-wrap: anywhere; font-size: 14px;
+}
+#version-history::backdrop { background: #11162755; }
+#version-history h2 { font-size: 20px; }
+#version-history > p { color: var(--muted); }
+#version-history [role=status]:not(:empty) { margin-top: 16px; }
+.version-list:not(:empty) {
+  max-height: min(58dvh, 540px); overflow-y: auto; overscroll-behavior: contain;
+  margin-top: 16px; border: 1px solid var(--line); border-radius: 14px;
+}
+.version-list details + details { border-top: 1px solid var(--line); }
+.version-list summary { padding: 12px 14px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.version-list summary span { display: inline-block; margin-left: 8px; color: var(--muted); font-size: 13px; }
+.version-list summary:is(:hover, :focus-visible) { background: var(--control); }
+.version-list summary:focus-visible { outline-offset: -2px; }
+.version-content { padding: 0 14px 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.version-content p { white-space: pre-wrap; }
+.version-content button { justify-self: start; color: var(--accent); }
+.version-source { max-height: 26dvh; overflow-y: auto; background: var(--control); padding: 12px; border-radius: 10px; }
+.version-source p + p { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+.version-confirm h3 { font-size: 16px; margin: 18px 0 8px; }
+.version-confirm .row { margin-top: 16px; justify-content: flex-end; }
 .file-drop {
   width: 100%; min-height: 94px; gap: 14px; padding: 14px; color: var(--accent); text-align: left;
   border: 1px dashed color-mix(in srgb, var(--accent) 44%, var(--line)); border-radius: 14px;

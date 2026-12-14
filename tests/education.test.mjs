@@ -14,6 +14,7 @@ test("save and export education with optional bilingual locations and minors", a
   mkdirSync(path("content"));
   mkdirSync(path("assets"));
   copyFileSync(new URL("../assets/resource-ids.js", import.meta.url), path("assets/resource-ids.js"));
+  copyFileSync(new URL("../tools/versions.mjs", import.meta.url), path("tools/versions.mjs"));
   copyFileSync(new URL("../tools/store.mjs", import.meta.url), path("tools/store.mjs"));
   const { saveProject, checkedExport, revision } = await import(pathToFileURL(path("tools/store.mjs")).href);
   const data = JSON.parse(readFileSync(new URL("../tools/example/data.json", import.meta.url), "utf8"));

@@ -36,6 +36,7 @@ async function fixture(t, { broken = false } = {}) {
   const path = name => join(root, name);
   for (const dir of ["tools", "content", assets]) mkdirSync(path(dir), { recursive: true });
   copyFileSync(new URL("../assets/resource-ids.js", import.meta.url), path("assets/resource-ids.js"));
+  copyFileSync(new URL("../tools/versions.mjs", import.meta.url), path("tools/versions.mjs"));
   copyFileSync(new URL("../tools/store.mjs", import.meta.url), path("tools/store.mjs"));
   const store = await import(pathToFileURL(path("tools/store.mjs")).href);
   const course = { title: { en: "Course" }, syllabus: "./assets/%72esources/course.md?ref=1#week" };

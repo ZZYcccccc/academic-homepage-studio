@@ -193,6 +193,11 @@ body:has(#writer[open]) { overflow: hidden; }
   width: 100%; min-width: 0; border-radius: 11px; box-shadow: none;
 }
 #writer .write-panel .write-pin { display:flex; align-items:center; gap:8px; }
+#writer .write-release { margin-bottom: 18px; }
+#writer .write-release summary { color: var(--action); font-weight: 550; cursor: pointer; }
+#writer .write-release[open] summary { margin-bottom: 14px; }
+#writer .write-release small { color: var(--quiet); font-size: 12px; }
+#writer .write-release :is(input,textarea) { min-width: 0; max-width: 100%; }
 #writer .write-panel input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var(--action); }
 #writer .write-panel p { color: var(--quiet); font-size: 13px; padding: 16px 0; border-top: 1px solid var(--edge); }
 #writer #write-reset { margin-left: -9px; color: var(--warning); }

@@ -48,7 +48,8 @@ function script(fields) {
 const languages = value => value && { zh: value.zh, en: value.en };
 
 // Keep local drafts and attachment hashes out of public files.
-const commonFields = new Set(["kind", "id", "title", "description", "category", "tags", "keywords", "pinned"]);
+const commonFields = new Set(["kind", "id", "title", "description", "category", "tags", "keywords", "pinned",
+  "createdAt", "updatedAt", "publishedOn", "version", "versionNote"]);
 function publicResource(item) {
   const fields = item.kind === "text" ? ["text", "markdown"] : item.kind === "link" ? ["url"] : ["file", "filename", "bytes"];
   const entry = Object.fromEntries(Object.entries(item).filter(([key]) => commonFields.has(key) || fields.includes(key)));
@@ -65,6 +66,13 @@ export function publicFiles(data, site = "") {
   const publications = hidden.has("research") ? [] : data.publications;
   const paperSearch = hidden.has("research") ? {} : data.paperSearch;
   const resources = hidden.has("resources") ? [] : ids.ensure(data.resources.map(publicResource));
+  const archives = new Map();
+  for (const entry of resources) {
+    const visible = data.publicHistory instanceof Map ? data.publicHistory.get(entry.id) : undefined;
+    if (!visible?.history.length) continue;
+    entry.history = visible.history.map(publicResource);
+    for (const [name, read] of visible.files) archives.set(name, read);
+  }
   const used = new Set(resources.map(item =>
     Object.hasOwn(data.resourceCategories, item.category) ? item.category : "other"));
   const resourceCategories = Object.fromEntries(
@@ -95,6 +103,7 @@ export function publicFiles(data, site = "") {
   }
   for (const school of teaching) for (const course of school.courses) include(course.syllabus);
   for (const item of resources) include(item.file);
+  for (const [name, read] of archives) files.set(name, read);
   addSharePages(files, resources.length ? readFileSync(existing("index.html"), "utf8") : "",
     resources, profile, resourceCategories, profile.settings?.siteUrl || site);
   return files;
@@ -154,7 +163,7 @@ async function buildZip(output, files) {
     directorySize += 46 + name.length;
     let chunks;
     if (contents !== null) {
-      chunks = [contents];
+      chunks = [typeof contents === "function" ? await contents() : contents];
     } else {
       let file, info;
       try {
