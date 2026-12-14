@@ -8,7 +8,8 @@ import { pathToFileURL } from "node:url";
 
 const shell = [
   "index.html", "site.js", "style.css", "LICENSE", "assets/avatar.svg", "assets/roboto.css",
-  "assets/roboto-LICENSE.txt", "assets/social-icons.js", "assets/simple-icons-LICENSE.md"
+  "assets/roboto-LICENSE.txt", "assets/social-icons.js", "assets/simple-icons-LICENSE.md",
+  "assets/resource-types.js", "assets/markdown.css", "assets/marked.umd.js", "assets/marked-LICENSE.md"
 ];
 
 async function fixture(t) {

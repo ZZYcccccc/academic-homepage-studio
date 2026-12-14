@@ -13,6 +13,9 @@ function resourceMenu(quick = false) {
       <button type="button" ${quick ? 'data-editor="resources"' : 'data-add="resources"'}>
         ${icon("M12 16V3m-6 6 6-6 6 6M3 16v5h18v-5")}${zh ? "上传文件" : "Upload file"}
       </button>
+      <button type="button" ${quick ? 'data-editor="link"' : 'data-add-link'}>
+        ${icon("M10 13a5 5 0 0 0 7 .6l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7-.6l-3 3a5 5 0 0 0 7 7l1.7-1.7")}${zh ? "添加外部链接" : "Add web link"}
+      </button>
     </div>`;
 }
 
@@ -384,17 +387,17 @@ function resourceCategoryPicker(select, button, categories, removal) {
     return date.toISOString().slice(0, 10);
   }
 
-  function fields(post, language, primary) {
+  function fields(post, language, primary, link) {
     const required = post && primary ? "required" : "";
     const locale = language === "Zh" ? t("Chinese", "中文") : t("English", "英文");
-    const title = post ? t("Title", "标题") : t("Name", "名称");
-    const body = post ? t("Body", "正文") : t("Description", "说明");
+    const title = post ? t("Title", "标题") : link ? t("Link name", "链接名称") : t("Name", "名称");
+    const body = post ? t("Body", "正文") : t("Description", "简介");
     const placeholder = post ? t("Leave a blank line between paragraphs.", "用空行分段。") :
-      t("What does this file contain?", "简单介绍这份资料的内容。");
+      t("What does this resource contain?", "简单介绍这份资料的内容。");
     return {
-      title: `<label>${post || !primary ? title + " · " + locale : t("Resource name", "资源名称")}
+      title: `<label data-resource-name>${post || !primary ? title + " · " + locale : link ? title : t("Resource name", "资源名称")}
         <input name="title${language}" ${required} ${primary && post ? "autofocus" : ""}
-          placeholder="${post ? "" : t("Defaults to the file name", "留空则使用文件名")}">
+          placeholder="${post ? "" : link ? t("Defaults to the domain", "留空则使用网站域名") : t("Defaults to the file name", "留空则使用文件名")}">
       </label>`,
       body: `<label>${body} · ${locale}
         <textarea name="${post ? "body" : "description"}${language}" rows="${post ? 6 : 3}"
@@ -403,33 +406,80 @@ function resourceCategoryPicker(select, button, categories, removal) {
     };
   }
 
+  function displayName(file) {
+    return file.name.replace(/\.[^.]+$/, "").trim() || file.name;
+  }
+
   function setupUpload(form, showError) {
     const input = form.elements.file;
     const title = form.elements[t("titleEn", "titleZh")];
     const drop = input.closest(".editor-drop");
+    const list = form.querySelector(".upload-list");
     const name = drop.querySelector("strong");
     const info = drop.querySelector("small");
     const emptyName = name.textContent;
     const emptyInfo = info.textContent;
-    let generated = "";
+    const size = bytes => bytes < 1024 ? bytes + " B" : bytes < 1048576
+      ? Math.ceil(bytes / 1024) + " KB" : (bytes / 1048576).toFixed(1) + " MB";
+    const details = file => [resourceTypes.describe({ filename: file.name }).format, size(file.size)].filter(Boolean).join(" · ");
+    let generated = "", previous = [];
 
-    input.onchange = () => {
-      const file = input.files[0];
-      const tooLarge = file?.size > 50 * 1024 * 1024;
-      if (tooLarge) input.value = "";
-      const current = input.files[0];
-      // Changing the attachment must preserve a name the author has edited.
+    function setFiles(files) {
+      const transfer = new DataTransfer();
+      for (const file of files) transfer.items.add(file);
+      input.files = transfer.files;
+    }
+    function update(names) {
+      const files = Array.from(input.files);
+      const total = files.reduce((sum, file) => sum + file.size, 0);
+      if (files.some(file => file.size > 50 * 1024 * 1024) || total > 160 * 1024 * 1024) {
+        setFiles(previous);
+        return showError("too_large");
+      }
+      previous = files;
+      const current = files[0];
+      const multiple = files.length > 1;
+      for (const field of form.querySelectorAll("[data-resource-name]")) field.hidden = multiple;
       const replace = !title.value.trim() || title.value === generated;
-      generated = current?.name.replace(/\.[^.]+$/, "").trim() || current?.name || "";
-      if (replace) title.value = generated;
+      generated = current ? displayName(current) : "";
+      if (names) title.value = names[0] || generated;
+      else if (replace) title.value = generated;
       drop.toggleAttribute("data-selected", !!current);
-      name.textContent = current?.name || emptyName;
-      info.textContent = current ? (current.size < 1048576
-        ? Math.ceil(current.size / 1024) + " KB" : (current.size / 1048576).toFixed(1) + " MB")
-        + " · " + t("Replace file", "更换文件") : emptyInfo;
-      if (tooLarge) showError("too_large");
-      else form.querySelector('[role="alert"]').hidden = true;
-    };
+      name.textContent = multiple ? t(files.length + " files", files.length + " 个文件") : current?.name || emptyName;
+      info.textContent = !current ? emptyInfo : (multiple ? size(total) : details(current)) + " · " + t("Reselect", "重新选择");
+      list.hidden = !multiple;
+      list.replaceChildren();
+      if (multiple) {
+        const hint = document.createElement("p");
+        hint.textContent = t("Edit each name here. Other settings apply to all files.", "逐个修改名称，其他设置应用到整批文件。");
+        list.append(hint);
+        files.forEach((file, i) => {
+          const row = document.createElement("div");
+          const label = document.createElement("label");
+          label.textContent = file.name + " · " + details(file);
+          const field = document.createElement("input");
+          field.name = "name-" + i;
+          field.value = names?.[i] ?? displayName(file);
+          field.placeholder = displayName(file);
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.textContent = "×";
+          remove.setAttribute("aria-label", t("Remove ", "移除 ") + file.name);
+          remove.onclick = () => {
+            const other = (_, index) => i !== index;
+            const titles = Array.from(list.querySelectorAll("input"), el => el.value).filter(other);
+            setFiles(files.filter(other));
+            update(titles);
+            (list.querySelectorAll("input")[i] || list.querySelector("input") || title).focus();
+          };
+          label.append(field);
+          row.append(label, remove);
+          list.append(row);
+        });
+      }
+      form.querySelector('[role="alert"]').hidden = true;
+    }
+    input.onchange = () => update();
     // A drop outside the target must not replace the open form with a file.
     const dialog = form.closest("dialog");
     dialog.ondragover = event => {
@@ -446,7 +496,7 @@ function resourceCategoryPicker(select, button, categories, removal) {
       event.preventDefault();
       if (input.disabled || !drop.contains(event.target)) return;
       const files = event.dataTransfer.files;
-      if (files.length !== 1) return showError("one_file");
+      if (!files.length) return;
       input.files = files;
       input.dispatchEvent(new Event("change", { bubbles: true }));
     };
@@ -454,8 +504,9 @@ function resourceCategoryPicker(select, button, categories, removal) {
 
   function openEditor(kind) {
     const post = kind === "news";
-    const primary = fields(post, t("En", "Zh"), true);
-    const alternate = fields(post, t("Zh", "En"), false);
+    const link = kind === "link";
+    const primary = fields(post, t("En", "Zh"), true, link);
+    const alternate = fields(post, t("Zh", "En"), false, link);
     const pin = `<label class="pin-option"><input type="checkbox" name="pinned">
       ${post ? t("Pin this post", "置顶这篇文章") : t("Pin this resource", "置顶这份资源")}
     </label>`;
@@ -465,7 +516,7 @@ function resourceCategoryPicker(select, button, categories, removal) {
     dialog.innerHTML = `
       <form method="post">
         <div>
-          <h2 id="editor-title">${post ? t("New post", "写文章") : t("Upload file", "上传文件")}</h2>
+          <h2 id="editor-title">${post ? t("New post", "写文章") : link ? t("Add web link", "添加外部链接") : t("Upload files", "上传文件")}</h2>
           <p>${t("Saved locally until you publish the site.", "保存到本机，发布后访客可见。")}</p>
         </div>
         ${post ? `
@@ -480,17 +531,21 @@ function resourceCategoryPicker(select, button, categories, removal) {
           </div>
           ${pin}
           ${primary.title}${primary.body}` : `
+          ${link ? `<div><label>${t("Web address", "网址")}
+            <input type="url" name="url" placeholder="https://example.org" autofocus required spellcheck="false" dir="ltr">
+          </label><a class="editor-domain" rel="noopener noreferrer" target="_blank" hidden></a></div>` : `
           <label class="editor-drop">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 16V3m-6 6 6-6 6 6M3 16v3q0 2 2 2h14q2 0 2-2v-3"/>
             </svg>
             <span aria-live="polite">
-              <strong>${t("Choose a file or drop it here", "选择文件或拖放到这里")}</strong>
-              <small>${t("Up to 50 MB", "最大 50 MB")}</small>
+              <strong>${t("Choose files or drop them here", "选择文件或拖放到这里")}</strong>
+              <small>${t("Multiple files · 50 MB each · 160 MB total", "可多选 · 单个 50 MB · 合计 160 MB")}</small>
             </span>
-            <input name="file" type="file" required autofocus aria-label="${t("Choose file", "选择文件")}">
+            <input name="file" type="file" required autofocus multiple aria-label="${t("Choose files", "选择文件")}">
           </label>
-          ${primary.title}
+          <div class="upload-list" hidden></div>`}
+          ${primary.title}${link ? primary.body : ""}
           <div>
             <div class="editor-category">
               <label for="upload-category">${t("Category", "资源分类")}</label>
@@ -508,7 +563,7 @@ function resourceCategoryPicker(select, button, categories, removal) {
         </button>
         <div id="translation" hidden>
           ${alternate.title}
-          ${post ? "" : primary.body}
+          ${post || link ? "" : primary.body}
           ${alternate.body}
           ${post ? "" : `<label>${t("Keywords (optional)", "关键词（选填）")}
             <input name="keywords" placeholder="${t("e.g. Python, statistics", "例如 Python、统计学")}">
@@ -527,7 +582,18 @@ function resourceCategoryPicker(select, button, categories, removal) {
     let picker, tagPicker, saved;
     let refreshList = false;
     if (!post) {
-      setupUpload(form, showError);
+      if (link) {
+        const address = form.elements.url;
+        const domain = form.querySelector(".editor-domain");
+        address.oninput = () => {
+          address.setCustomValidity("");
+          const parsed = resourceTypes.webURL(address.value);
+          domain.hidden = !parsed;
+          if (!parsed) return domain.removeAttribute("href");
+          domain.href = parsed.href;
+          domain.textContent = parsed.hostname + " ↗";
+        };
+      } else setupUpload(form, showError);
       saved = { profile, education, experience, socialLinks, teaching, studentGroups,
         paperSearch, publications, newsItems, resourceCategories, resources,
         resourceTags: typeof resourceTags === "undefined" ? {} : resourceTags };
@@ -564,7 +630,10 @@ function resourceCategoryPicker(select, button, categories, removal) {
       submit.textContent = saving ? t("Saving…", "正在保存…") : submitLabel;
       if (picker) {
         form.querySelector("#upload-tags").inert = saving;
-        form.elements.file.disabled = saving;
+        if (!link) {
+          form.elements.file.disabled = saving;
+          form.querySelector(".upload-list").inert = saving;
+        }
         form.querySelector("#upload-add-category").disabled = saving;
         form.querySelector("[data-delete-category]").disabled = saving;
       }
@@ -591,8 +660,7 @@ function resourceCategoryPicker(select, button, categories, removal) {
         invalid_news: t("Enter a title, body and valid date.", "请填写标题、正文和有效日期。"),
         invalid_url: t("Use a full http:// or https:// link.", "请使用以 http:// 或 https:// 开头的完整链接。"),
         missing_file: t("Choose a file to upload.", "请选择一个文件。"),
-        one_file: t("Choose one file at a time.", "每次请选择一个文件。"),
-        too_large: t("Choose a file no larger than 50 MB.", "请选择不超过 50 MB 的文件。"),
+        too_large: t("Up to 50 MB per file and 160 MB per save. Split large batches.", "单个文件最大 50 MB，合计不超过 160 MB。请分批上传。"),
         forbidden: t("The editor restarted. Copy your draft and refresh.", "编辑器已重启，请先复制文稿，再刷新页面。"),
         offline: t("Check that the local editor is running.", "连接失败，请检查本机编辑器是否还在运行。")
       };
@@ -608,22 +676,34 @@ function resourceCategoryPicker(select, button, categories, removal) {
       if (submit.disabled) return;
       let data = new FormData(form);
       let endpoint = kind;
-      if (data.get("file")?.size > 50 * 1024 * 1024) return showError("too_large");
+      const address = link && resourceTypes.webURL(data.get("url"));
+      if (link && !address) {
+        showError("invalid_url");
+        form.elements.url.focus();
+        return;
+      }
       const newCategory = picker?.newCategory();
       tagPicker?.commit();
       const tags = tagPicker?.ids() || [];
       if (!post) {
         // Save the attachment, new labels and their references in the same revision.
         if (!revision) return showError("restart_editor");
-        const upload = data.get("file");
         const pair = key => ({ zh: data.get(key + "Zh").trim(), en: data.get(key + "En").trim() });
-        const title = pair("title");
-        if (!title.zh && !title.en) title.zh = title.en = upload.name;
-        const file = "upload:" + crypto.randomUUID();
         const category = data.get("category");
-        const item = { id: crypto.randomUUID(), category, title, file, description: pair("description"),
+        const shared = { category, description: pair("description"),
           keywords: data.get("keywords").trim(), pinned: data.has("pinned"), ...(tags.length ? { tags } : {}) };
-        const project = { ...saved, resources: [item, ...saved.resources] };
+        const files = data.getAll("file");
+        const payload = new FormData();
+        const entries = (link ? [null] : files).map((upload, index) => {
+          const title = files.length > 1 ? { [t("en", "zh")]: data.get("name-" + index).trim() } : pair("title");
+          if (!title.zh && !title.en) title.zh = title.en = link ? address.hostname : displayName(upload);
+          const item = { id: crypto.randomUUID(), title, ...shared };
+          if (link) return { ...item, kind: "link", url: data.get("url").trim() };
+          item.file = "upload:" + crypto.randomUUID();
+          payload.set(item.file, upload);
+          return item;
+        });
+        const project = { ...saved, resources: [...entries, ...saved.resources] };
         const changed = ["resources"];
         if (newCategory) {
           project.resourceCategories = { [category]: newCategory, ...saved.resourceCategories };
@@ -634,8 +714,7 @@ function resourceCategoryPicker(select, button, categories, removal) {
           changed.push("resourceTags");
         }
         endpoint = "save";
-        data = new FormData();
-        data.set(file, upload);
+        data = payload;
         data.set("revision", revision);
         data.set("changed", JSON.stringify(changed));
         data.set("data", JSON.stringify(project));

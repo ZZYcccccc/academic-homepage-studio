@@ -29,10 +29,19 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
     <div class="write-stage">
       <div class="write-sheet">
         <textarea class="write-title" rows="1" aria-label="标题" dir="auto" spellcheck="false"></textarea>
+        <div class="write-modes" role="group" aria-label="Markdown 视图" hidden>
+          <button data-write-view="source" aria-pressed="true">编辑</button>
+          <button data-write-view="preview" aria-pressed="false">排版预览</button>
+        </div>
         <textarea class="write-body" aria-label="正文" dir="auto"></textarea>
+        <article class="markdown-body" tabindex="0" aria-label="排版预览" hidden></article>
       </div>
       <aside id="write-panel" class="write-panel" aria-label="资料设置" hidden>
         <div class="write-row"><h2>资料设置</h2><button id="write-dismiss" aria-label="收起设置">${glyph("M5 5l14 14M5 19 19 5")}</button></div>
+        <div class="write-row write-format">
+          <label class="write-pin"><input id="write-markdown" type="checkbox">Markdown 排版</label>
+          <button id="write-copy" type="button" aria-live="polite">复制全文</button>
+        </div>
         <div class="write-category">
           <div class="write-row">
             <label for="write-category">资源分类</label>
@@ -81,6 +90,9 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
     $("#write-tags").dispatchEvent(new Event("input", { bubbles: true }));
   });
   const keywords = $("#write-keys");
+  const formatted = $("#write-markdown");
+  const copy = $("#write-copy");
+  let previewing = false;
   const pinned = $("#write-pinned");
   const desc = $("#write-desc");
   const sizeMenu = $("#write-type");
@@ -121,6 +133,38 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
     title.style.height = "auto";
     title.style.height = title.scrollHeight + "px";
   }
+  function viewMode(show) {
+    previewing = formatted.checked && show;
+    const sheet = sheets[lang];
+    $(".write-kind").textContent = formatted.checked ? "Markdown" : "纯文本";
+    sheet.querySelector(".write-modes").hidden = !formatted.checked;
+    for (const option of sheet.querySelectorAll("[data-write-view]")) {
+      option.setAttribute("aria-pressed", String((option.dataset.writeView === "preview") === previewing));
+    }
+    bodies[lang].hidden = previewing;
+    const article = sheet.querySelector("article");
+    article.hidden = !previewing;
+    if (previewing) {
+      const text = bodies[lang].value;
+      article.replaceChildren(text ? resourceTypes.markdown(text) : bodies[lang].placeholder);
+      article.scrollTop = 0;
+    }
+  }
+  function focusBody() {
+    (previewing ? sheets[lang].querySelector("article") : bodies[lang]).focus({ preventScroll: true });
+  }
+  for (const button of dialog.querySelectorAll("[data-write-view]")) {
+    button.onclick = () => {
+      viewMode(button.dataset.writeView === "preview");
+      focusBody();
+    };
+  }
+  formatted.onchange = () => viewMode(false);
+  copy.onclick = async () => {
+    const text = bodies[lang].value;
+    copy.textContent = !text ? "正文为空" : await resourceTypes.copy(text) ? "已复制" : "复制失败";
+    setTimeout(() => { copy.textContent = "复制全文"; }, 1700);
+  };
   function count() {
     const raw = bodies[lang].value;
     const chars = (raw.match(/\S/gu) || []).length;
@@ -140,6 +184,7 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
       bodies[name].id = active ? "write-body" : "";
     }
     desc.value = descriptions[code];
+    viewMode(previewing);
     $("#write-desc-label").textContent = code === "en" ? "摘要 · English" : "摘要 · 中文";
     resizeTitle();
     count();
@@ -152,6 +197,8 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
       bodies[code].scrollTop = 0;
     }
     pinned.checked = record?.pinned === true;
+    formatted.checked = record?.markdown === true;
+    previewing = false;
     picker.reset(record?.category, newCategory);
     tagPicker.reset(record?.tags, pendingTags, pendingText);
     keywords.value = record?.keywords || "";
@@ -160,6 +207,7 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
     const values = pair => ({ zh: pair.zh.value, en: pair.en.value });
     const ids = tagPicker.ids();
     return { id, kind: "text", title: values(titles), text: values(bodies), ...(ids.length ? { tags: ids } : {}),
+      ...(formatted.checked ? { markdown: true } : {}),
       description: { ...descriptions }, category: cat.value, keywords: keywords.value, pinned: pinned.checked };
   }
   function setState(text, state = "") {
@@ -195,7 +243,7 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
   function focusMode(active) {
     dialog.toggleAttribute("data-focus", active);
     setOptions(false);
-    bodies[lang].focus({ preventScroll: true });
+    focusBody();
   }
   function appearance(save = true) {
     if (!["serif", "sans", "mono"].includes(settings.type)) settings.type = "sans";
@@ -234,6 +282,7 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
     for (const [field, label] of [["title", "标题"], ["text", "正文"]]) {
       if (Object.values(record[field]).some(value => value.trim())) continue;
       setOptions(false);
+      viewMode(false);
       warn("请填写" + label + "后再保存。");
       (field === "title" ? titles : bodies)[lang].focus();
       return;
@@ -306,10 +355,13 @@ function openTextWriter({ item, categories, tags, removal, project, onSave, onDr
   for (const option of languageButtons) option.onclick = () => {
     switchLanguage(option.dataset.writeLang);
     layout();
-    if (controls.hidden) (titles[lang].value ? bodies : titles)[lang].focus();
+    if (controls.hidden) {
+      if (titles[lang].value || previewing) focusBody();
+      else titles[lang].focus();
+    }
   };
   $("#write-options").onclick = () => setOptions(controls.hidden);
-  $("#write-dismiss").onclick = () => { setOptions(false); bodies[lang].focus(); };
+  $("#write-dismiss").onclick = () => { setOptions(false); focusBody(); };
   $("#write-focus").onclick = () => focusMode(true);
   $("#write-exit").onclick = () => focusMode(false);
   $("#write-back").onclick = leave;

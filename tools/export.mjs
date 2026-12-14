@@ -11,7 +11,8 @@ import { existing, fail, stringifyContent } from "./store.mjs";
 const required = [
   "index.html", "style.css", "site.js", "LICENSE", "assets/avatar.svg",
   "assets/roboto.css", "assets/roboto-LICENSE.txt",
-  "assets/social-icons.js", "assets/simple-icons-LICENSE.md"
+  "assets/social-icons.js", "assets/simple-icons-LICENSE.md",
+  "assets/resource-types.js", "assets/markdown.css", "assets/marked.umd.js", "assets/marked-LICENSE.md"
 ];
 
 function assetName(link) {
@@ -38,13 +39,13 @@ function script(fields) {
 
 const languages = value => value && { zh: value.zh, en: value.en };
 
-// Text lives in the content script. Readers generate the download in their
-// selected language, so no attachment or local writer state needs publishing.
+// Keep local drafts and attachment hashes out of public files.
+const commonFields = new Set(["kind", "id", "title", "description", "category", "tags", "keywords", "pinned"]);
 function publicResource(item) {
-  if (item.kind !== "text") return item;
-  const { kind, id, title, text, description, category, tags, keywords, pinned } = item;
-  return { kind, id, title: languages(title), text: languages(text), description: languages(description),
-    category, tags, keywords, pinned };
+  const fields = item.kind === "text" ? ["text", "markdown"] : item.kind === "link" ? ["url"] : ["file", "filename", "bytes"];
+  const entry = Object.fromEntries(Object.entries(item).filter(([key]) => commonFields.has(key) || fields.includes(key)));
+  for (const key of ["title", "description", "text"]) if (entry[key]) entry[key] = languages(entry[key]);
+  return entry;
 }
 
 export function publicFiles(data) {

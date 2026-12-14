@@ -41,8 +41,11 @@ async function fixture(t) {
 test("stage the original files without writing and restore missing attachments only on save", async t => {
   const { path, pack, original, exampleDraft, revision, save, unchanged } = await fixture(t);
   const { data, files } = exampleDraft();
-  assert.ok(pack.resources.length > 0);
-  for (const { file, bytes } of pack.resources) {
+  const attachments = pack.resources.filter(item => item.file);
+  assert.ok(attachments.length > 0);
+  assert.equal(Object.keys(files).length, attachments.length);
+  assert.deepEqual(data.resources.filter(item => item.kind === "link"), pack.resources.filter(item => item.kind === "link"));
+  for (const { file, bytes } of attachments) {
     const content = readFileSync(original(file));
     assert.equal(content.length, bytes);
     assert.equal(files["example:" + basename(file)], content.toString("base64"));
@@ -52,7 +55,7 @@ test("stage the original files without writing and restore missing attachments o
   assert.equal(result.revision, revision());
   assert.deepEqual(result.data, pack);
   assert.ok(readFileSync(path("content.js"), "utf8").includes(pack.profile.name.zh));
-  for (const { file } of pack.resources) {
+  for (const { file } of attachments) {
     assert.deepEqual(readFileSync(path(file)), readFileSync(original(file)));
   }
   assert.deepEqual(exampleDraft(), { data: pack, files: {} });
@@ -75,7 +78,7 @@ test("preserve a different user file with the same name and byte count", async t
 test("reject a truncated example attachment or invalid manifest without changing the site", async t => {
   const { path, pack, original, exampleDraft, unchanged } = await fixture(t);
   const error = { message: "example_unavailable", status: 400 };
-  const attachment = original(pack.resources.at(-1).file);
+  const attachment = original(pack.resources.findLast(item => item.file).file);
   const bytes = readFileSync(attachment);
   writeFileSync(attachment, bytes.subarray(1));
   assert.throws(exampleDraft, error);

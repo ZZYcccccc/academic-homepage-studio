@@ -1,6 +1,6 @@
 // Storage for the loopback editor. Never execute content scripts on the server.
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync,
+import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync,
   statSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { Script } from "node:vm";
@@ -105,6 +105,15 @@ function link(value, mode = "relative") {
   fail(400, "invalid_url");
 }
 
+const fileResource = item => item.kind === undefined || item.kind === "file";
+
+function resourceLink(value) {
+  if (!string(value) || /[\\\s\p{Cc}]/u.test(value) || !/^https?:\/\/[^/?#@]+(?:[/?#]|$)/i.test(value)
+      || !URL.canParse(value)) fail(400, "invalid_url");
+  const url = new URL(value);
+  if (!url.hostname || url.username || url.password) fail(400, "invalid_url");
+}
+
 function validate(data) {
   const { profile, education, experience, socialLinks, teaching, studentGroups,
     publications, paperSearch, newsItems, resourceCategories, resourceTags = {}, resources } = data;
@@ -155,21 +164,31 @@ function validate(data) {
     link(article.url, "news");
   }
   validateResourceLabels(resourceCategories, resourceTags);
-  // Only written resources require a stable route. Keep older files without IDs valid.
-  const resourceIds = new Set(resources.filter(item => item.kind !== "text").map(item => item.id));
+  const resourceIds = new Set();
   for (const item of resources) {
     requireData(item.tags === undefined || (strings(item.tags) && new Set(item.tags).size === item.tags.length
       && item.tags.every(id => Object.hasOwn(resourceTags, id))));
-    if (item.kind === "text") {
-      requireData(string(item.id) && item.id.trim() && item.id.isWellFormed() && !resourceIds.has(item.id)
-        && filledPair(item.title) && filledPair(item.text) && item.file === undefined
-        && (item.description === undefined || pair(item.description))
-        && (item.keywords === undefined || string(item.keywords))
-        && (item.category === undefined || string(item.category)));
+    requireData((item.description === undefined || pair(item.description))
+      && (item.keywords === undefined || string(item.keywords))
+      && (item.category === undefined || string(item.category)));
+    // Old attachments can lack an ID. Every new permalink must be unambiguous.
+    if (item.id !== undefined || !fileResource(item)) {
+      requireData(string(item.id) && item.id.trim() && item.id.isWellFormed() && !resourceIds.has(item.id));
       resourceIds.add(item.id);
+    }
+    if (item.kind === "text") {
+      requireData(filledPair(item.title) && filledPair(item.text) && item.file === undefined && item.url === undefined
+        && (item.markdown === undefined || typeof item.markdown === "boolean"));
       continue;
     }
-    requireData(pair(item.title) && string(item.file) && item.file && (!item.filename || string(item.filename)));
+    requireData(item.markdown === undefined && item.text === undefined);
+    if (item.kind === "link") {
+      requireData(filledPair(item.title) && item.file === undefined);
+      resourceLink(item.url);
+      continue;
+    }
+    requireData(fileResource(item) && pair(item.title) && string(item.file) && item.file
+      && (!item.filename || string(item.filename)));
     link(item.file);
   }
 }
@@ -187,7 +206,7 @@ export function exampleDraft() {
     validate(data);
     const files = {};
     for (const item of data.resources) {
-      if (item.kind === "text") continue;
+      if (!fileResource(item)) continue;
       const name = basename(item.file);
       const bytes = exampleFile(name);
       if (item.file !== "assets/resources/" + name || item.bytes !== bytes.length) fail(400, "invalid_file");
@@ -215,7 +234,9 @@ export function checkedExport(form) {
   return data;
 }
 
-// Store binary files under generated names only, never the name supplied by a client.
+const safeExtension = /^\.(pdf|docx?|pptx?|xlsx?|odt|ods|odp|csv|tsv|txt|md|zip|gz|7z|png|jpe?g|webp|gif|avif|bmp|mp4|m4v|mov|webm|ogv|mp3|wav|ogg|oga|m4a|aac|flac|opus)$/;
+
+// Store new binary files under generated names, never the name supplied by a client.
 export async function attachment(file, field) {
   if (!(file instanceof File) || !file.name) fail(400, "missing_file");
   if (file.size > maxFile) fail(413, "too_large");
@@ -223,7 +244,6 @@ export async function attachment(file, field) {
   if (!filename || filename === "." || filename === "..") fail(400, "missing_file");
   const ext = extname(filename).toLowerCase();
   const bytes = Buffer.from(await file.arrayBuffer());
-  const safe = /^\.(pdf|docx?|pptx?|xlsx?|odt|ods|odp|csv|tsv|txt|md|zip|gz|7z|png|jpe?g|webp|gif|mp4|mp3)$/;
   if (field === "avatar") {
     const head = bytes.toString("hex", 0, 12);
     const image = (/^\.jpe?g$/.test(ext) && head.startsWith("ffd8ff"))
@@ -236,13 +256,15 @@ export async function attachment(file, field) {
     fail(400, "invalid_file");
   }
   const directory = field === "file" ? "assets/resources" : "assets/uploads";
-  return { filename, bytes, path: directory + "/" + randomUUID() + (safe.test(ext) ? ext : ".download") };
+  return { filename, bytes, path: directory + "/" + randomUUID() + (safeExtension.test(ext) ? ext : ".download") };
 }
 
 async function prepareFiles(form, data, changed) {
   const uploads = new Map();
+  let total = 0;
   async function replace(item, field) {
     if (field === "file" && item?.file?.startsWith("example:")) {
+      delete item.fileHash;
       const key = item.file;
       const name = key.slice("example:".length);
       const bytes = exampleFile(name);
@@ -265,17 +287,26 @@ async function prepareFiles(form, data, changed) {
     if (!string(item?.[field]) || !item[field].startsWith("upload:")) return;
     const key = item[field];
     if (uploads.has(key) && uploads.get(key).field !== field) fail(400, "invalid_file");
-    if (!uploads.has(key)) uploads.set(key, { field, ...await attachment(form.get(key), field) });
+    if (!uploads.has(key)) {
+      const input = form.get(key);
+      if (input instanceof File) total += input.size;
+      if (total > 160 * 1024 * 1024) fail(413, "too_large");
+      uploads.set(key, { field, ...await attachment(input, field) });
+    }
     const file = uploads.get(key);
     item[field] = file.path;
     if (field === "file") {
+      // One upload used by several entries is always stored under a fresh URL.
+      file.previous = file.owner ? null : form.get("replace:" + key);
+      file.owner = item;
+      delete item.fileHash;
       item.filename = file.filename;
       item.bytes = file.bytes.length;
     }
   }
   if (changed.has("profile")) await replace(data.profile, "avatar");
   if (changed.has("resources")) {
-    for (const item of data.resources) if (item.kind !== "text") await replace(item, "file");
+    for (const item of data.resources) if (fileResource(item)) await replace(item, "file");
   }
   if (changed.has("publications")) for (const paper of data.publications) await replace(paper, "pdf");
   if (changed.has("teaching")) {
@@ -321,16 +352,64 @@ function render(file, source, data, changed) {
   return next;
 }
 
+// Be conservative about alternate spellings of the same asset. A reference
+// anywhere in a script (including another section) prevents exclusive use.
+function referenceText(source) {
+  return source.replace(/\\u([0-9a-f]{4})/gi, (_, code) => String.fromCharCode(parseInt(code, 16)))
+    .replace(/\\\//g, "/").replace(/(?:%[0-9a-f]{2})+/gi, encoded => {
+      try { return decodeURIComponent(encoded); } catch { return encoded; }
+    }).replace(/\/(?:\.?\/)+/g, "/").normalize("NFC").toLowerCase();
+}
+
+// A form can request replacement, but only the saved resource declaration can
+// establish ownership. Quick uploads may leave a trailing comma in the array.
+// Hand-written JS that isn't JSON gets a fresh URL without evaluating it.
+function retainResourceURLs(before, data, uploads) {
+  const candidates = uploads.filter(file => string(file.previous)
+    && /^assets\/resources\/[^./][^/]*$/.test(file.previous) && !/[\\%?#:*"<>|\p{Cc}]/u.test(file.previous));
+  if (!candidates.length) return;
+  const source = before["content/resources.js"];
+  const array = /^const[ \t]+resources[ \t]*=\s*(\[[\s\S]*?\]);[ \t]*(?:\/\/.*)?$/m.exec(source)?.[1];
+  if (!array) return;
+  let rows;
+  try { rows = JSON.parse(array.replace(/,\s*\]$/, "]")); } catch { return; }
+  if (!records(rows)) return;
+  const old = referenceText(Object.values(before).join("\n"));
+  const remaining = referenceText(JSON.stringify(data));
+  for (const upload of candidates) {
+    const path = upload.previous;
+    const row = rows.find(item => item.file === path && fileResource(item));
+    if (!row || row.id !== upload.owner.id || candidates.some(other => other !== upload && other.previous === path)) continue;
+    const ref = referenceText(path);
+    if (!old.includes(ref) || old.indexOf(ref) !== old.lastIndexOf(ref) || remaining.includes(ref)) continue;
+    const ext = extname(upload.filename).toLowerCase();
+    const stored = extname(path).toLowerCase();
+    if (stored !== ".download" && !safeExtension.test(stored)) continue;
+    if (!existsSync(join(root, path))) continue;
+    const stat = statSync(existing(path));
+    if (!stat.isFile() || stat.nlink !== 1 || stat.size > maxFile) continue;
+    const original = string(row.filename) && row.filename ? row.filename : path;
+    if ((stored !== ".download" && stored !== ext) || extname(original).toLowerCase() !== ext) {
+      upload.retire = true;
+      continue;
+    }
+    upload.path = upload.owner.file = path;
+    upload.replace = true;
+    // Equal-length edits must still invalidate a second editor's revision.
+    upload.owner.fileHash = createHash("sha256").update(upload.bytes).digest("hex");
+  }
+}
+
 // Retire only project-managed attachments referenced in the previous content.
 // Other assets, manually configured paths and shared files are left alone.
 function retired(before, after) {
   const paths = new Set();
-  const remaining = Object.values(after).join("\n");
+  const remaining = referenceText(Object.values(after).join("\n"));
   const reference = /^\s*["']?(?:file|avatar|pdf|syllabus)["']?\s*:\s*["'](assets\/(?:resources|uploads)\/[^./\\'"\x00-\x1f][^/\\'"\x00-\x1f]*)["']/gm;
   for (const file of ["content.js", "content/publications.js", "content/resources.js"]) {
     if (before[file] === after[file]) continue;
     for (const [, path] of before[file].matchAll(reference)) {
-      if (!remaining.includes(path) && existsSync(join(root, path))) paths.add(path);
+      if (!remaining.includes(referenceText(path)) && existsSync(join(root, path))) paths.add(path);
     }
   }
   return paths;
@@ -376,6 +455,15 @@ function commit(before, after, uploads) {
       writeFileSync(path, before[file], { flag: "wx" });
     }
     for (const file of uploads) {
+      if (file.replace) {
+        const output = existing(file.path);
+        const backup = join(destination, file.path);
+        mkdirSync(dirname(backup), { recursive: true });
+        copyFileSync(output, backup, constants.COPYFILE_EXCL);
+        atomicWrite(file.path, file.bytes);
+        undo.push(() => renameSync(backup, output));
+        continue;
+      }
       const output = writeAttachment(file);
       undo.push(() => unlinkSync(output));
     }
@@ -384,6 +472,9 @@ function commit(before, after, uploads) {
       undo.push(() => atomicWrite(file, before[file]));
     }
     for (const file of retired(before, after)) {
+      // Keep uncertain replacement targets untouched. Only an exclusively
+      // owned attachment with a format change should move out of the site.
+      if (uploads.some(upload => upload.previous === file && !upload.retire)) continue;
       const path = existing(file);
       if (!statSync(path).isFile()) fail(400, "invalid_file");
       const backup = join(destination, file);
@@ -412,6 +503,7 @@ export async function saveProject(form) {
   validate(data);
   const before = snapshot();
   if (form.get("revision") !== revision(before)) fail(409, "conflict");
+  retainResourceURLs(before, data, uploads);
   const after = { ...before };
   for (const [file, names] of Object.entries(scripts)) {
     if (names.some(key => changed.has(key))) after[file] = render(file, before[file], data, changed);

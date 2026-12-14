@@ -61,6 +61,15 @@
     link: "M9 15l6-6m-5-2 2-2a5 5 0 0 1 7 7l-2 2m-3 3-2 2a5 5 0 0 1-7-7l2-2",
     news: "M4 20h15a2 2 0 0 0 2-2V4H7v14a2 2 0 0 1-4 0V8h4M11 9h6m-6 4h6m-6 4h3",
     file: "M14 2H5v20h14V7zM14 2v6h5M9 12h6M9 16h6",
+    image: "M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6M16 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0",
+    audio: "M3 10v4M7 6v12M11 3v18M15 7v10M19 5v14M22 10v4",
+    video: "M3 5h18v14H3zM10 9l5 3-5 3z",
+    code: "M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16",
+    table: "M3 4h18v16H3zM3 9h18M3 14h18M9 9v11M15 9v11",
+    markdown: "M2 5h20v14H2zM5 15V9l3 4 3-4v6m6-6v6m-2-2 2 2 2-2",
+    archive: "M3 4h18v5H3zM5 9v11h14V9m-9 4h4",
+    pdf: "M14 2H5v20h14V7zM14 2v6h5M8 17q5-1 5-7-1 5 4 6-6-3-9 1z",
+    copy: "M8 8h12v13H8zM4 16V3h11",
     people: "M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1m1-16a4 4 0 0 1 0 7m1 3a5 5 0 0 1 4 5v1",
     folder: "M2 5h7l2 3h11v12H2z",
     tag: "M3 3h9l10 10-9 9L3 12zM7 7l1 1",
@@ -107,8 +116,8 @@
   const socialLabels = {
     googleScholar: "Google Scholar", orcid: "ORCID", github: "GitHub", linkedin: "LinkedIn", arxiv: "arXiv"
   };
-  const startWriting = location.hash === "#write";
-  let current = startWriting ? "resources" :
+  const shortcut = ["#write", "#link"].includes(location.hash);
+  let current = shortcut ? "resources" :
     Object.hasOwn(panels, location.hash.slice(1)) ? location.hash.slice(1) : "profile";
 
   function navigation() {
@@ -180,10 +189,9 @@
     return `${size} ${["B", "KB", "MB", "GB"][unit]}`;
   }
 
-  function resourceFormat(item) {
-    if (item.kind === "text") return "纯文本";
-    const name = item.filename || item.file?.split(/[?#]/)[0];
-    return name?.match(/\.([a-z0-9]{1,8})$/i)?.[1].toUpperCase() || "";
+  function resourceGlyph(item) {
+    const { type } = resourceTypes.describe(item);
+    return icon(type === "document" ? "file" : type === "text" && item.kind === "text" ? "edit" : type);
   }
 
   function resourceFileField(path, item) {
@@ -191,46 +199,88 @@
     const action = item.file ? "更换文件" : "选择文件";
     const caption = name
       ? `<strong>${escape(name)}</strong><span>${item.bytes ? fileSize(item.bytes) + " · " : ""}${action}</span>`
-      : "<strong>将文件拖到这里，或点按选择</strong><span>单个文件最大 50 MB</span>";
-    return `<label class="upload file-drop">${icon(item.file ? "file" : "upload")}
-      <span>${caption}</span><input name="${path}.file" type="file" aria-label="${action}"></label>`;
+      : "<strong>拖入文件，或点按选择多个文件</strong><span>每个文件最多 50 MB，每次保存共 160 MB</span>";
+    const original = uploads.get(item.file)?.previous || item.file;
+    const hint = original?.startsWith("assets/") ? help("更换文件后，分享链接保持不变。更换格式或共用附件时，直接下载地址可能更新。") : "";
+    return `<div><label class="upload file-drop">${item.file ? resourceGlyph(item) : icon("upload")}
+      <span>${caption}</span><input name="${path}.file" type="file" aria-label="${action}" ${item.file ? "" : "multiple"}></label>${hint}</div>`;
   }
 
-  // Never render active content from an upload. The download URL remains an
-  // octet stream. Only a typed image, a PDF or a text excerpt is shown here.
+  // Each expanded row owns one preview. Files from disk stay local, and file
+  // contents are never loaded as web pages, including uploaded source code.
+  const filePreviews = new Map();
+  function closeFilePreview(entry) {
+    const state = filePreviews.get(entry);
+    if (!state) return;
+    state.abort.abort();
+    if (state.url) URL.revokeObjectURL(state.url);
+    state.pane.replaceChildren();
+    state.pane.hidden = true;
+    filePreviews.delete(entry);
+  }
+
   async function previewUpload(entry) {
     const pane = entry.querySelector(".file-preview");
-    const upload = uploads.get(get(entry.dataset.entry)?.file);
-    if (!pane || !upload) return;
-    const { file } = upload;
+    const item = get(entry.dataset.entry);
+    if (!pane || !item?.file || !entry.isConnected) return;
+    const { type, mime } = resourceTypes.describe(item);
+    if (!mime) return;
+    closeFilePreview(entry);
+    const abort = new AbortController();
+    const state = { pane, abort };
+    filePreviews.set(entry, state);
     const inform = message => {
+      if (abort.signal.aborted) return;
       pane.textContent = message;
       pane.hidden = false;
     };
-    const ext = file.name.split(".").pop().toLowerCase();
-    const label = file.name + " 预览";
+    const label = (item.filename || title(item.title) || "文件") + " 预览";
     try {
+      let file = uploads.get(item.file)?.file;
+      if (!file) {
+        const url = new URL(item.file, location.origin + "/preview/");
+        if (url.origin !== location.origin || !url.pathname.startsWith("/preview/assets/")) return;
+        const response = await fetch(url, { signal: abort.signal, redirect: "error" });
+        if (!response.ok) return inform("本机附件暂时无法预览。");
+        file = await response.blob();
+      }
+      if (abort.signal.aborted) return;
       let media;
-      if (/^(png|jpe?g|gif|webp)$/.test(ext)) {
-        media = new Image();
-        media.alt = label;
-        media.onerror = () => inform("无法预览这张图片，请检查文件。");
-        const type = "image/" + (ext === "jpg" ? "jpeg" : ext);
-        upload.previewURL ??= URL.createObjectURL(file.slice(0, file.size, type));
-        media.src = upload.previewURL;
-      } else if (ext === "pdf") {
-        if (await file.slice(0, 5).text() !== "%PDF-") return inform("无法识别 PDF 格式，请核对文件。");
-        if (navigator.pdfViewerEnabled === false) return inform("浏览器不支持内嵌 PDF 预览，仍可保存文件。");
-        if (!entry.isConnected || !entry.open) return;
-        media = document.createElement("iframe");
-        media.title = label;
-        upload.previewURL ??= URL.createObjectURL(file.slice(0, file.size, "application/pdf"));
-        media.src = upload.previewURL + "#toolbar=0&navpanes=0&view=FitH";
-      } else if (/^(txt|md|csv|tsv)$/.test(ext)) {
-        media = document.createElement("pre");
-        media.textContent = await file.slice(0, 8192).text() + (file.size > 8192 ? "…" : "");
-      } else return;
-      if (!entry.isConnected || !entry.open) return;
+      if (mime === "text/plain") {
+        const limit = 64 * 1024;
+        const text = await file.slice(0, limit).text() + (file.size > limit ? "\n…" : "");
+        if (abort.signal.aborted) return;
+        if (type === "markdown") {
+          media = document.createElement("article");
+          media.className = "markdown-body";
+          media.append(resourceTypes.markdown(text));
+        } else {
+          media = document.createElement("pre");
+          const body = type === "code" ? media.appendChild(document.createElement("code")) : media;
+          body.textContent = text;
+        }
+      } else {
+        if (type === "pdf") {
+          if (await file.slice(0, 5).text() !== "%PDF-") return inform("无法识别 PDF 格式，请核对文件。");
+          if (abort.signal.aborted) return;
+          if (navigator.pdfViewerEnabled === false) return inform("浏览器不支持内嵌 PDF 预览，仍可保存文件。");
+          media = document.createElement("iframe");
+          media.title = label;
+        } else if (type === "image") {
+          media = new Image();
+          media.alt = label;
+        } else if (type === "audio" || type === "video") {
+          media = document.createElement(type);
+          media.controls = true;
+          media.preload = "metadata";
+          if (type === "video") media.playsInline = true;
+        } else return;
+        media.onerror = () => inform("浏览器无法预览此文件，仍可保存。");
+        // Use the original filename's MIME type even for .download files.
+        state.url = URL.createObjectURL(file.slice(0, file.size, mime));
+        media.src = state.url + (type === "pdf" ? "#toolbar=0&navpanes=0&view=FitH" : "");
+      }
+      media.setAttribute("aria-label", label);
       pane.replaceChildren(media);
       pane.hidden = false;
     } catch {
@@ -270,7 +320,7 @@
     )) + group("论文搜索", grid(...Object.entries(searchOptions).map(([key, label]) =>
       check(`paperSearch.${key}`, label)))) +
       group("模板与资料", stack(
-        help("恢复示例会载入原始资料、设置和四份附件。清空资料会保留现有设置和资源分类。两种操作都先修改草稿，保存前可以撤销。"),
+        help("恢复示例会载入示例资料、网站设置和配套附件。清空资料会保留现有设置、资源分类和标签。两种操作都先修改草稿，保存前可以撤销。"),
         `<div class="row">${button("恢复示例", 'id="restore-example"', "outline")}
           ${button("清空资料草稿", 'id="blank"', "outline danger")}</div>`));
   }
@@ -287,6 +337,8 @@
       case "studentGroups": return { title: pair(), students: [] };
       case "students": return { name: pair(), year: "", topic: pair() };
       case "resources": return { id: crypto.randomUUID(), title: pair(), category: "other", file: "" };
+      case "link": return { id: crypto.randomUUID(), kind: "link", title: pair(), url: "", category: "other",
+        description: pair(), keywords: "", pinned: false };
     }
   }
 
@@ -326,6 +378,28 @@
       </div>
       <select id="${name}" name="${name}">${categoryOptions(categoryKey(category))}</select>
     </div>`;
+  }
+
+  function showLinkTarget(input) {
+    const box = input.closest(".resource-link");
+    const url = resourceTypes.webURL(input.value);
+    const invalid = input.value && !url;
+    input.setAttribute("aria-invalid", String(!!invalid));
+    const domain = box.querySelector(".link-domain");
+    domain.textContent = url?.hostname || (invalid ? "请填写完整的 http:// 或 https:// 网址。" : "");
+    box.querySelector("[data-copy-link]").disabled = !url;
+    const open = box.querySelector("[data-open-link]");
+    open.hidden = !url;
+    if (url) open.href = url.href;
+    else open.removeAttribute("href");
+  }
+
+  async function copyResourceLink(button) {
+    const input = button.closest(".resource-link").querySelector("input");
+    if (!resourceTypes.webURL(input.value)) return;
+    if (await resourceTypes.copy(input.value.trim())) return notice("链接已复制。");
+    input.select();
+    notice("已选中网址，请手动复制。");
   }
 
   function openBatchMove() {
@@ -474,8 +548,22 @@
         return both("name", "姓名") + one("year", "就读年份") + both("topic", "研究方向");
       case "resources":
         if (item.kind === "text") {
-          return button(icon("edit") + "编辑纯文本", `data-write-edit="${escape(path)}"`, "outline") +
+          return button(icon("edit") + (item.markdown ? "编辑 Markdown" : "编辑纯文本"), `data-write-edit="${escape(path)}"`, "outline") +
             categoryField(path, item.category) + '<div data-tag-picker></div>' + check(path + ".pinned", "置顶这份资源");
+        }
+        if (item.kind === "link") {
+          return `<div class="resource-link">
+            ${one("url", "网址", { type: "url", placeholder: "https://example.org/" })}
+            <div class="row">
+              <span class="link-domain" role="status"></span>
+              ${button(icon("copy") + "复制链接", "data-copy-link disabled")}
+              <a data-open-link target="_blank" rel="noopener noreferrer" hidden>${icon("external")}新标签页打开</a>
+            </div>
+          </div>` + both("title", "链接标题", { placeholder: "至少填写一种语言" }) +
+            both("description", "简介", { rows: 2, placeholder: "选填" }) +
+            categoryField(path, item.category) + '<div data-tag-picker></div>' +
+            one("keywords", "关键词", { placeholder: "选填，用于搜索" }) +
+            check(path + ".pinned", "置顶这份资源");
         }
         return `<div class="resource-edit">
           <div class="file-preview" hidden></div>
@@ -528,10 +616,14 @@
       case "studentGroups": return [title(item.title), `${item.students.length} 名学生`];
       case "students": return [title(item.name), item.year];
       case "resources": {
-        const name = title(item.title) || item.filename || (item.file ? "" : "上传文件");
+        const domain = item.kind === "link" ? resourceTypes.webURL(item.url)?.hostname : "";
+        const name = title(item.title) || item.filename || (item.kind === "link" ? domain || "外部链接" : item.file ? "" : "上传文件");
         const category = categoryDisplayName(draft.resourceCategories[categoryKey(item.category)], "zh");
         const tags = (item.tags || []).map(id => title(draft.resourceTags[id])).filter(Boolean).map(t => "#" + t);
-        return [name, [category !== name && category, resourceFormat(item), fileSize(item.bytes), tags.join(" ")].filter(Boolean).join(" · ")];
+        const format = item.kind === "text" ? (item.markdown ? "Markdown" : "纯文本")
+          : item.kind === "link" ? "外部链接" : resourceTypes.describe(item).format;
+        return [name, [category !== name && category, format !== name && format, domain !== name && domain,
+          fileSize(item.bytes), tags.join(" ")].filter(Boolean).join(" · ")];
       }
       case "resourceTags":
       case "resourceCategories": return [title(item), item.zh && item.en ? item.en : ""];
@@ -542,7 +634,8 @@
     const [name, detail] = entryName(type, record);
     const pin = (type === "newsItems" || type === "resources") && record.pinned === true
       ? '<span class="entry-pin">已置顶</span>' : "";
-    const glyph = type === "resources" ? `<span class="resource-icon" data-format="${resourceFormat(record)}">${icon(record.kind === "text" ? "edit" : "file")}</span>` : "";
+    const info = type === "resources" && resourceTypes.describe(record);
+    const glyph = info ? `<span class="resource-icon" data-type="${info.type}" data-format="${escape(info.format)}">${resourceGlyph(record)}</span>` : "";
     if (type === "resourceCategories") {
       return `<span class="resource-icon" aria-hidden="true">${escape(record.icon) || icon("folder")}</span>
         <span>${escape(name || "待填写")}${detail ? `<small>${escape(detail)}</small>` : ""}</span>`;
@@ -572,7 +665,7 @@
     return records.map(([key, record], i) => {
       const id = `${path}.${key}`;
       const reserved = categories && key === "other";
-      const pendingFile = type === "resources" && record.kind !== "text" && !record.file;
+      const pendingFile = type === "resources" && !record.kind && !record.file;
       const move = (amount, label, iconName, disabled) => button(icon(iconName),
         `data-move="${escape(id)}" data-by="${amount}" title="${label}" aria-label="${label}" ${disabled ? "disabled" : ""}`, "icon");
       return `<details class="entry" data-entry="${escape(id)}">
@@ -602,6 +695,7 @@
   }
 
   function renderPanel(open = []) {
+    for (const entry of filePreviews.keys()) closeFilePreview(entry);
     const [name, , intro, noun, route] = panels[current];
     $("#welcome").hidden = initialized || current !== "profile";
     let body;
@@ -631,6 +725,7 @@
       ${library ? `<div class="library-list">${body}</div>` : body}`;
     for (const el of document.querySelectorAll("[data-entry]")) el.open = open.includes(el.dataset.entry);
     if (current === "resourceCategories") bindCategorySorting($(".library-list"));
+    for (const input of document.querySelectorAll(".resource-link input")) showLinkTarget(input);
     for (const host of document.querySelectorAll("[data-tag-picker]")) {
       const row = host.closest("[data-entry]");
       const item = get(row.dataset.entry);
@@ -690,7 +785,7 @@
     };
   }
 
-  function moveOrEdit(action, path, offset) {
+  function moveOrEdit(action, path, offset, newType) {
     let focus = "";
     const ancestors = [];
     if (action === "add") {
@@ -700,7 +795,7 @@
         draft[type] = { [key]: pair(), ...draft[type] };
         focus = path + "." + key;
       } else {
-        get(path).unshift(newItem(type));
+        get(path).unshift(newItem(newType || type));
         focus = path + ".0";
       }
     } else {
@@ -711,7 +806,7 @@
       if (action === "remove") {
         const message = list === "resources" ? "删除这份资源？保存后，未被引用的旧文件将转入本机备份。"
           : "从草稿中删除这条记录及其下属内容？";
-        const pendingFile = list === "resources" && !items[key].file && items[key].kind !== "text";
+        const pendingFile = list === "resources" && !items[key].kind && !items[key].file;
         if (!pendingFile && !confirm(message)) return;
         items.splice(Number(key), 1);
         focus = list;
@@ -729,7 +824,7 @@
     renderPanel(action === "drag" ? openEntries() : ancestors);
     const selected = $(`[data-entry="${CSS.escape(focus)}"]`);
     selected?.scrollIntoView({ block: "nearest" });
-    if (action === "add") selected?.querySelector(path === "resources" ? 'input[type=file]' : "input:not([type=file]),textarea,select")?.focus();
+    if (action === "add") selected?.querySelector("input,textarea,select")?.focus();
     changed();
   }
 
@@ -879,7 +974,6 @@
 
   function releaseUpload(upload) {
     URL.revokeObjectURL(upload.url);
-    if (upload.previewURL) URL.revokeObjectURL(upload.previewURL);
   }
 
   function closeFiles() {
@@ -893,32 +987,73 @@
       ...data.teaching.flatMap(school => school.courses.map(course => course.syllabus))]);
   }
 
-  function selectFile(input, file = input.files[0]) {
-    const path = input.name;
-    if (!file) return;
-    if (file.size > 50 * 1024 * 1024) {
-      input.value = "";
-      return error("请选择不超过 50 MB 的文件。");
-    }
-    const avatar = path === "profile.avatar";
-    if (avatar && !/\.(png|jpe?g|gif|webp)$/i.test(file.name)) return error("头像请使用 PNG、JPG、WebP 或 GIF 图片。");
-    if (path.endsWith(".pdf") && !/\.pdf$/i.test(file.name)) return error("论文附件请使用 PDF 文件。");
-    const previous = uploads.get(get(path));
+  const saveLimit = 160 * 1024 * 1024;
+
+  function stageUpload(file, avatar = false) {
     const key = "upload:" + crypto.randomUUID();
     const url = URL.createObjectURL(avatar ? file : new Blob([file], { type: "application/octet-stream" }));
     uploads.set(key, { file, url });
-    set(path, key);
-    if (path.endsWith(".file")) {
-      const record = get(path.slice(0, -5));
-      if (!title(record.title).trim() || (previous?.autoTitle && previous.autoTitle === record.title?.zh)) {
-        const name = file.name.replace(/\.[^.]+$/, "").trim() || file.name;
-        record.title = { ...record.title, zh: name };
-        uploads.get(key).autoTitle = name;
-      }
-      record.filename = file.name;
-      record.bytes = file.size;
+    return key;
+  }
+
+  function attachResource(record, file) {
+    const prior = uploads.get(record.file);
+    const key = stageUpload(file);
+    const upload = uploads.get(key);
+    // Keep the original saved path through multiple replacements before saving.
+    if (prior?.previous) upload.previous = prior.previous;
+    else if (record.file?.startsWith("assets/")) upload.previous = record.file;
+    if (!title(record.title).trim() || (prior?.autoTitle && prior.autoTitle === record.title?.zh)) {
+      upload.autoTitle = file.name.replace(/\.[^.]+$/, "").trim() || file.name;
+      record.title = { ...record.title, zh: upload.autoTitle };
     }
-    renderPanel(openEntries());
+    record.file = key;
+    record.filename = file.name;
+    record.bytes = file.size;
+  }
+
+  function selectFiles(input, selection = input.files) {
+    const files = Array.from(selection);
+    const path = input.name;
+    if (!files.length) return;
+    input.value = "";
+    const previous = get(path);
+    const resource = path.endsWith(".file");
+    if (files.length > 1 && (!resource || previous)) return error("更换文件时请只选一个文件。要批量上传，请先添加资源。");
+    // Validate the full selection before modifying the first row or creating any URLs.
+    const oversized = files.find(file => file.size > 50 * 1024 * 1024);
+    if (oversized) return error(`「${oversized.name}」超过 50 MB，请缩小后重新选择。`);
+    let total = files.reduce((sum, file) => sum + file.size, 0);
+    for (const [key, upload] of uploads) {
+      if (key !== previous && key.startsWith("upload:")) total += upload.file.size;
+    }
+    if (total > saveLimit) return error("本次选择与待保存的附件合计超过 160 MB，请分批添加并保存。");
+    const [file] = files;
+    const avatar = path === "profile.avatar";
+    if (avatar && !/\.(png|jpe?g|gif|webp)$/i.test(file.name)) return error("头像请使用 PNG、JPG、WebP 或 GIF 图片。");
+    if (path.endsWith(".pdf") && !/\.pdf$/i.test(file.name)) return error("论文附件请使用 PDF 文件。");
+    let open = openEntries();
+    if (resource) {
+      const index = Number(path.split(".")[1]);
+      const record = draft.resources[index];
+      attachResource(record, file);
+      if (files.length > 1) {
+        const extra = files.slice(1).map(next => {
+          const row = newItem("resources");
+          row.category = record.category || "other";
+          if (record.tags?.length) row.tags = [...record.tags];
+          attachResource(row, next);
+          return row;
+        });
+        draft.resources.splice(index + 1, 0, ...extra);
+        open = open.map(name => {
+          const i = Number(name.split(".")[1]);
+          return i > index ? "resources." + (i + extra.length) : name;
+        });
+        notice(`已添加 ${files.length} 个文件。可逐项编辑后保存到本机。`);
+      }
+    } else set(path, stageUpload(file, avatar));
+    renderPanel(open);
     changed();
   }
 
@@ -934,9 +1069,7 @@
       event.dataTransfer.dropEffect = "copy";
       zone.classList.toggle("dragging", type === "dragover");
       if (type !== "drop") return;
-      const { files } = event.dataTransfer;
-      if (files.length !== 1) return error("请一次选择一个文件。");
-      selectFile(zone.querySelector("input"), files[0]);
+      selectFiles(zone.querySelector("input"), event.dataTransfer.files);
     });
   }
 
@@ -976,6 +1109,7 @@
       set(path, input.type === "number" && text ? Number(text) : text);
     }
     if (path === "profile.settings.language") previewLanguage = text;
+    if (input.closest(".resource-link")) showLinkTarget(input);
     if (path.endsWith(".en")) previewLanguage = "en";
     if (path.endsWith(".zh")) previewLanguage = "zh";
     const entry = input.closest("[data-entry]");
@@ -988,10 +1122,11 @@
   });
 
   $("#fields").addEventListener("change", event => {
-    if (event.target.type === "file") selectFile(event.target);
+    if (event.target.type === "file") selectFiles(event.target);
   });
   $("#fields").addEventListener("toggle", event => {
     if (!event.target.dataset.entry || (current !== "newsItems" && current !== "resources")) return;
+    if (!event.target.open) closeFilePreview(event.target);
     if (event.target.open) {
       if (current === "resources") previewUpload(event.target);
       for (const other of document.querySelectorAll(".entry[open]")) {
@@ -1048,6 +1183,8 @@
       });
     }
     if (target.hasAttribute("data-write-new")) return writeResource();
+    if (target.hasAttribute("data-add-link")) return moveOrEdit("add", "resources", 0, "link");
+    if (target.hasAttribute("data-copy-link")) return copyResourceLink(target);
     if (target.hasAttribute("data-write-edit")) return writeResource(get(target.dataset.writeEdit));
     if (target.hasAttribute("data-categories")) return showPanel("resourceCategories");
     if (target.hasAttribute("data-back-resources")) return showPanel("resources");
@@ -1176,6 +1313,12 @@
       }
     }
     for (const [i, resource] of data.resources.entries()) {
+      if (resource.kind === "link") {
+        if (!resourceTypes.webURL(resource.url)) return invalid(`resources.${i}.url`, "请填写有效的 http:// 或 https:// 网址。");
+        if (!any(resource.title)) return invalid(`resources.${i}.title`, "请至少填写一种语言的链接标题。");
+        resource.url = resource.url.trim();
+        continue;
+      }
       if (resource.kind === "text") {
         if (!any(resource.title) || !any(resource.text)) return invalid(`resources.${i}.title`, "请打开纯文本，填写标题和正文。");
         continue;
@@ -1285,8 +1428,9 @@
       if (!upload || key.startsWith("example:")) continue;
       size += upload.file.size;
       payload.set(key, upload.file);
+      if (upload.previous) payload.set("replace:" + key, upload.previous);
     }
-    if (size > 160 * 1024 * 1024) return error(messages.too_large);
+    if (size > saveLimit) return error(messages.too_large);
     const result = await postSave(payload);
     if (!result.ok) return error(messages[result.error] || messages.write_failed);
     Object.assign(saved, result.data);
@@ -1322,7 +1466,7 @@
   }
 
   async function restoreExample() {
-    if (!confirm("将原始示例、网站设置和四份附件载入草稿？未保存的修改会丢失。保存前可撤销到上次保存的版本。")) return;
+    if (!confirm("将示例资料、网站设置和配套附件载入草稿？未保存的修改会丢失。保存前可撤销到上次保存的版本。")) return;
     operation = "正在载入示例…";
     error("");
     updateStatus();
@@ -1578,11 +1722,14 @@
     if (location.hash === "#github" && !github.open) githubAction("status");
   }
   window.addEventListener("hashchange", openPublishSettings);
-  window.addEventListener("hashchange", () => {
-    if (location.hash !== "#write" || operation || $("#github").open || $("#writer")?.open) return;
+  function openResourceShortcut() {
+    const link = location.hash === "#link";
+    if ((!link && location.hash !== "#write") || operation || $("dialog[open]")) return;
     showPanel("resources");
-    writeResource();
-  });
+    if (link) moveOrEdit("add", "resources", 0, "link");
+    else writeResource();
+  }
+  window.addEventListener("hashchange", openResourceShortcut);
   async function start() {
     const response = await fetch("/preview/");
     if (!response.ok) throw Error("preview");
@@ -1598,10 +1745,7 @@
     sizePreview();
     showPreview();
     openPublishSettings();
-    if (startWriting) {
-      history.replaceState(null, "", "#resources");
-      writeResource();
-    }
+    if (shortcut) openResourceShortcut();
   }
   start().catch(() => {
     $("#startup").textContent = "管理页加载失败，请检查本机编辑器和项目文件，然后刷新页面。";

@@ -47,21 +47,27 @@ The management interface is in Chinese. The controls below are listed by their o
 | 新闻 · News | Write blog posts and research updates. Select 置顶这篇文章 to pin a post. Pinned and regular posts each appear newest first. |
 | 研究 · Research | Manage published papers and working papers, including PDF attachments. |
 | 教学 · Teaching and 学生 · Students | Group courses and syllabi by institution. Organize students by degree or project. |
-| 资源 · Resources | Choose **添加资源** (Add resource), then **写纯文本** ([Write text](#write-a-plain-text-resource)) or **上传文件** (Upload file). Pinning a resource moves it to the top of the Resources page only. |
+| 资源 · Resources | Choose **添加资源** (Add resource), then [**写纯文本** (Text or Markdown)](#write-a-plain-text-resource), [**上传文件** (Upload files)](#upload-a-file) or [**添加外部链接** (Add web link)](#add-a-web-link). Pinning affects the Resources page only. |
 | 资源分类 · Categories | [Organize categories and move resources in bulk](#manage-resource-categories). |
 | 资源标签 · Tags | [Manage bilingual tags and filter resources](#manage-resource-tags). |
 | 网站设置 · Site settings | Set the initial language, theme, footer date, visible pages and paper search options. Visitors' own language and theme choices take precedence when browser storage is available. |
 
 ### Upload a file
 
-1. Choose **资源 → 添加资源 → 上传文件**. Drop one file into the upload area or click to select it. The resource name defaults to the filename without its extension. Where available, check the image, PDF or text preview.
-2. Select a category and add any tags. Open **更多选项** (More options) for the English name, descriptions, keywords and **置顶这份资源** (Pin this resource). Choose **保存到本机** to save.
+1. Open **资源 → 添加资源 → 上传文件**. Drop one or more files into the upload area or click to select them. Each file gets its own entry, named after the file without its extension. To apply one category and set of tags to a batch, select them before dropping the files.
+2. Review each entry. Open **更多选项** (More options) for the English name, descriptions, keywords and **置顶这份资源** (Pin this resource). Choose **保存到本机** to save.
 
-To update your CV, replace the PDF under **个人简历（CV）** or add one in the **个人简历** category. Update your homepage history separately.
+To update your CV, expand **个人简历（CV）** and choose **更换文件** (Replace file). Select one file. Keep the existing entry to preserve its `#resources/ID` share link. Update the employment and education sections separately.
+
+**Share the resource link.** On the published site, use **Copy resource link** on the file entry. The direct download URL can stay the same only when the extension matches and the editor can verify the original attachment in `assets/resources/` belongs exclusively to that entry. Shared attachments, format changes or uncertain ownership can result in a new download URL.
+
+### Add a web link
+
+Choose **资源 → 添加资源 → 添加外部链接**. Paste a full `https://` or `http://` URL without embedded credentials. Add a title in Chinese, English or both. Descriptions are optional in either language. Check the domain, choose a category and tags, then save. Visitors see the domain and can use **Open** to visit the destination in a new tab or **Copy link** to copy its address.
 
 ### Manage resource categories
 
-Each resource belongs to one category. When editing a file or plain text, choose **添加分类** (Add category) beside **资源分类**. Enter a name in Chinese, English or both, choose **添加并选用** (Add and select), then save the resource.
+Each resource belongs to one category. When editing a file, link or text entry, choose **添加分类** (Add category) beside **资源分类**. Enter a name in Chinese, English or both, choose **添加并选用** (Add and select), then save the resource.
 
 - Open **资源 → 管理分类** (Manage categories) to see live resource counts. Expand a category to rename it, pick an icon or enter an emoji or short text. Drag categories or use **上移** (Move up) and **下移** (Move down) to reorder them.
 - **合并分类** (Merge categories) moves all items to the destination and removes the source category. **删除分类** (Delete category) defaults to **其他** (Other) as the destination. You can choose a different category. Review the count and destination before confirming. Files, text and tags stay intact. You cannot delete Other or merge it into another category.
@@ -71,43 +77,46 @@ In the management form, choose **保存到本机** to save. Until then, **更多
 
 ### Manage resource tags
 
-A resource can have multiple tags, such as “Statistics” and “Beginner”. In **标签** (Tags), type a name and press Enter or select a suggestion. You can do this while editing a file or text entry, in quick upload or in the writer’s **设置**. Click × on a selected tag to remove it from that item only. Keywords remain searchable and do not automatically become tags.
+A resource can have multiple tags, such as “Statistics” and “Beginner”. In **标签** (Tags), type a name and press Enter or select a suggestion. You can do this while editing a file, link or text entry, in quick upload or in the writer’s **设置**. Click × on a selected tag to remove it from that item only. Keywords remain searchable and do not automatically become tags.
 
 Open **资源 → 管理标签** (Manage tags) to see how many resources use each tag. Expand a tag to edit its Chinese and English names, merge it or delete it. Renaming keeps the tag on the same resources. Merging applies the destination tag to all affected items. Deleting a tag removes it from all items and leaves the resources intact. Choose **保存到本机** to save.
 
-Visitors can click tags in the filters or on a resource and combine them with a category, format and search terms. Selecting multiple tags defaults to **Match all**. Choose **Match any** to include items with at least one selected tag. **Clear tags** keeps the other filters.
+Visitors can click tags in the filters or on a resource and combine them with a category, type or format and search terms. Selecting multiple tags defaults to **Match all**. Choose **Match any** to include items with at least one selected tag. **Clear tags** keeps the other filters.
 
 ### Start over or restore the examples
 
 Under **网站设置 → 模板与资料** (Site settings → Template and content), either action replaces your current draft. **Save any edits you want to keep first.**
 
 - **清空资料草稿** (Clear draft) clears personal details, links, history and section entries. It restores the default grayscale avatar and keeps your site settings, resource categories and tags. Enter a name before saving.
-- **恢复示例** (Restore examples) loads the original bilingual data, settings and four attachments, including the sample CV, from [tools/example/](../tools/example/). Keep this folder intact. To recover your own earlier content, use a local backup.
+- **恢复示例** (Restore examples) loads the original bilingual data, settings, four files (including the sample CV) and a link to the project repository from [tools/example/](../tools/example/). Keep this folder intact. To recover your own earlier content, use a local backup.
 
 Review the draft and choose **保存到本机** to apply it or **更多操作 → 撤销修改** to return to the last saved version.
 
 ### Attachments, backups and conflicts
 
-Each file can be up to 50 MiB. A save request can total up to 160 MiB, including form data. Save large batches in stages. Use PNG, JPEG, WebP or GIF for portraits and PDF for papers. Resource uploads go to `assets/resources/` and other uploads to `assets/uploads/`.
+Each file can be up to 50 MB. A save request can total up to 160 MB, including form data. Save large batches in stages. Use PNG, JPEG, WebP or GIF for portraits and PDF for papers. Resource uploads go to `assets/resources/` and other uploads to `assets/uploads/`.
 
-When you save in the management interface, the editor copies previous versions of changed data files into a timestamped folder under `.homepage-backups/` in the project root. It also moves replaced or removed attachments there when no other entry uses them. To restore a backup, first make a copy of your current files, then copy the backed-up files to their original relative paths. **Keep backups private.**
+When you save in the management interface, the editor copies previous versions of changed data files into a timestamped folder under `.homepage-backups/` in the project root. It backs up replaced attachments and moves removed files there when no other entry uses them. To restore a backup, first make a copy of your current files, then copy the backed-up files to their original relative paths. **Keep backups private.**
 
 If another tab or a manual edit changed the files, the editor warns of a conflict. Copy your draft text somewhere safe, reload the editor, review the newer version and reapply your changes.
 
 ### Write a plain text resource
 
 1. Start the editor and choose **资源 → 添加资源 → 写纯文本** or [open the writer](http://127.0.0.1:4173/admin/#write). Enter a title and press Enter to start the body. Write in Chinese, English or both. A missing translation falls back to the available text.
-2. Use **专注** to hide the toolbars and Esc to bring them back. The footer shows a live count. Its font, size and theme controls affect only the writing view. Open **设置** to choose a category, add tags and keywords, write a summary or pin the piece.
-3. The browser keeps a temporary draft for the current project. Return to **添加资源 → 写纯文本** for an unfinished new piece or expand a saved entry and choose **编辑纯文本**. Clearing site data removes temporary drafts.
-4. Press **⌘S** or **Ctrl+S** to save this piece to the project. Check it in [visitor view](http://127.0.0.1:4173/preview/#resources) before publishing. Readers can use the small and large **A** buttons to change the text size, share a link ending in `#resources/ID` or download the displayed body as a UTF-8 .txt file. Paragraphs and spacing are preserved.
+2. Use **专注** to hide the toolbars and Esc to return. The footer shows word and paragraph counts. Its font, size and theme controls affect only the writing view. Open **设置** to choose a category, add tags and keywords, write a summary or pin the piece.
+3. For Markdown, check **设置 → Markdown 排版**. Switch between **编辑** (Edit) and **排版预览** (Preview) to check headings, lists, tables and code blocks. **复制全文** (Copy text) copies the original body, including Markdown syntax.
+4. The browser keeps a temporary draft for this project. Choose **添加资源 → 写纯文本** to resume a new piece. For a saved entry, choose **编辑纯文本** or **编辑 Markdown**. Clearing site data removes temporary drafts.
+5. Press **⌘S** or **Ctrl+S** to save locally. In [visitor view](http://127.0.0.1:4173/preview/#resources), choose **Read**. Readers can adjust the text size with the two **A** buttons, copy the source or download it as UTF-8 TXT. Markdown entries also offer an MD download on the reading page. The copy and downloads use the displayed language and preserve spacing and line breaks.
+
+Raw HTML and code display as text. Markdown images with web addresses appear as links and only load when opened. You can also [upload a Markdown file](#upload-a-file) and read it directly from the file list.
 
 ![The local writer with its language switch, text statistics and resource settings](images/text-writer.png)
 
 ### Add a post or upload a file quickly
 
-With the editor running, open [News](http://127.0.0.1:4173/#news) and choose **New post** (写文章). On [Resources](http://127.0.0.1:4173/#resources), choose **Add resource** (添加资源), then **Write text** (写纯文本) to open the writer or **Upload file** (上传文件) to open the quick form.
+With the editor running, open [News](http://127.0.0.1:4173/#news) and choose **New post** (写文章). Expand the translation field if needed. On [Resources](http://127.0.0.1:4173/#resources), choose **Add resource** (添加资源), then **Write text**, **Upload file** or **Add web link**.
 
-For posts, expand the translation field if needed. For files, select or drop a file and open **More options** for translations, descriptions, keywords and pinning. **Save to project** (保存到项目) writes directly to local files. A blank resource name defaults to the filename. Files with matching names are stored separately. Use the [editor](http://127.0.0.1:4173/admin/) to revise or delete existing entries.
+The quick upload form accepts multiple files. Edit names individually or remove files with **×**. Other settings apply to the whole batch. For files and links, open **More options** for translations, descriptions, keywords and pinning. A blank name defaults to the filename or link domain. **Save to project** writes to local files. Use the [editor](http://127.0.0.1:4173/admin/) to revise or delete entries.
 
 ## Publish from the editor
 
@@ -137,9 +146,11 @@ For later updates, click **发布到 GitHub** again. Unchanged files need no new
 
 The export includes the page, styles, scripts, project MIT license, visible section data, fonts, icons, their licenses and the local attachments used by public entries. External links stay intact. Keep local attachments under `assets/`. A missing public file prevents export. The archive excludes the editor, launchers, original example pack, backups, unused attachments and entries from hidden sections. Hiding a section preserves its local data. A shared attachment stays in the archive if any public entry links to it.
 
+The ZIP includes [Marked](../assets/marked-LICENSE.md), a local MIT-licensed Markdown parser. For manual deployment, copy the entire exported `assets/` folder, including `resource-types.js`, `markdown.css`, `marked.umd.js` and `marked-LICENSE.md`.
+
 Allow enough temporary disk space for the archive. ZIP32 exports must be smaller than 4 GiB and contain fewer than 65,535 files.
 
-To share a section, append `#home`, `#news`, `#research`, `#teaching`, `#students` or `#resources` to your public site URL. To share a specific article, open it and copy the full address ending in `#news/POST_ID`.
+To share a section, append `#home`, `#news`, `#research`, `#teaching`, `#students` or `#resources` to your public site URL. To share a specific article, open it and copy the full address ending in `#news/POST_ID`. For a file or text entry, share its public link ending in `#resources/ID`.
 
 ### First deployment to GitHub Pages
 
@@ -154,7 +165,7 @@ You can skip this section if you use the management interface. In your working c
 | [content.js](../content.js) | `profile`, `experience`, `education`, `socialLinks`, `teaching` and `studentGroups` |
 | [content/news.js](../content/news.js) | `newsItems` for blog posts and research updates |
 | [content/publications.js](../content/publications.js) | `publications` for papers and `paperSearch` for search options |
-| [content/resources.js](../content/resources.js) | `resourceCategories`, optional `resourceTags`, and `resources` for files and plain text |
+| [content/resources.js](../content/resources.js) | `resourceCategories`, optional `resourceTags`, and `resources` for files, links, plain text and Markdown |
 
 ### Profile, history and teaching
 
@@ -168,23 +179,23 @@ You can skip this section if you use the management interface. In your working c
 
 ### News and resources
 
-Each plain text entry in the resources array has a unique `id`, `kind: "text"`, and `title` and `text` objects with `zh` or `en` strings. Omit `file` for these entries. Keep the ID unchanged to preserve shared links.
+Give each resource a unique, stable `id`. For text, set `kind: "text"`, add `title` and `text` objects with `zh` or `en` strings, and set `markdown: true` for formatted reading. For a web link, set `kind: "link"`, a bilingual `title` and a full HTTP or HTTPS `url`. A title in one language is sufficient. Omit `file` for both types.
 
 You can pin multiple posts and resources. Expand an entry, check or clear its pin option, save and publish. The quick post and upload forms also offer this option. Filters and searches apply to pinned items too. When editing files directly, add `pinned: true` to the entry. Remove the field or set it to `false` to unpin.
 
 Give each post a unique `id` and keep it stable so shared links continue to work. Use `"blog"` or `"research"` for `type`, `YYYY-MM-DD` for `date` and an optional related link in `url`.
 
-Pinned resources appear first. Each group keeps its file order. Set `file` to a path relative to `index.html`. Optional fields include `filename` for the suggested download name, `bytes` for the displayed size and `keywords` for search. When retiring an item manually, check whether any other entry uses the attachment before removing it from the working and published folders.
+Pinned resources appear first. Each group keeps its file order. For an attachment, set `file` to a path relative to `index.html`. Optional fields include `filename` for the suggested download name, `bytes` for the displayed size and `keywords` for search. When retiring an item manually, check whether any other entry uses the attachment before removing it from the working and published folders.
 
 Define category labels in `resourceCategories`. Set each item's `category` to a matching key such as `"cv"`. Start a key with a lowercase English letter and use only lowercase letters, digits, underscores and hyphens. Keep `other` for missing or unrecognized categories. Uploaders can choose any category. Visitors see only categories with resources. Each category may include an `icon`, such as `icon: "📚"`. Use at most 24 UTF-16 code units.
 
 Tags are optional. If the file has no tag list yet, you can add `const resourceTags = { "tag-demo": { zh: "入门", en: "Beginner" } };` and give an item `tags: ["tag-demo"]`. Use each ID at most once per item. To rename a tag, change its labels and keep its ID. Only tags used by public resources are exported.
 
-On the [Resources page](http://127.0.0.1:4173/preview/#resources), Modern shows categories and item counts in a sidebar on desktop and a dropdown on phones. The format menu appears when there are multiple formats. Classic uses category and format dropdowns at all sizes. Switching layouts keeps your filters and search.
+On the [Resources page](http://127.0.0.1:4173/preview/#resources), Modern shows category counts in a sidebar on desktop and a dropdown on phones. Its type or format menu appears when there are multiple choices. Classic uses dropdowns at all sizes. Switching layouts preserves the filters and search.
 
-Search covers English and Chinese titles, plain text bodies, descriptions, category labels, tags, formats, filenames and keywords. It skips the text inside attachments. Try `文献 Excel` with the samples. Every space-separated term must match. The **×** clears the query and keeps the filters. **Reset filters** restores the full list.
+Search covers titles, text entries, descriptions, categories, tags, types, formats, filenames, web addresses and keywords in both languages. It skips attachment contents. Try `文献 Excel` with the samples. Every space-separated term must match. **×** clears the query and keeps the filters. **Reset filters** restores the full list.
 
-Use **Preview** in visitor view or on the published site to open PDFs and images (PNG, JPEG, GIF and WebP) hosted on your site. You can also preview TXT, MD, CSV and TSV files up to 256 KiB. When you open `index.html` directly, only images support inline preview. You can still download the files.
+In visitor view or on the published site, **Preview** opens supported images, PDFs, audio and video, including MP3 and MP4. Playback depends on your browser. Text previews support files up to 256 KiB, including TXT, CSV, TSV and source code. Choose **Read** for formatted `.md` attachments. **Copy text** copies the original source. Code and raw HTML display as text and never run. Opening `index.html` directly limits attachment previews to images, audio and video. Download any file you cannot preview.
 
 ### Papers, search and citations
 

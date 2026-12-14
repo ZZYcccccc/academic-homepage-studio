@@ -21,7 +21,7 @@ async function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), "homepage-publish-"));
   t.after(() => rmSync(root, {recursive:true, force:true}));
   const visit = ["index.html","style.css","site.js","LICENSE","assets/avatar.svg","assets/roboto.css",
-    "assets/roboto-LICENSE.txt","assets/social-icons.js","assets/simple-icons-LICENSE.md"];
+    "assets/roboto-LICENSE.txt","assets/social-icons.js","assets/simple-icons-LICENSE.md", "assets/resource-types.js", "assets/markdown.css", "assets/marked.umd.js", "assets/marked-LICENSE.md"];
   const scripts = ["content.js","content/publications.js","content/news.js","content/resources.js"];
   for (const name of [...visit, ...scripts, "assets/private.pdf"]) {
     const file = join(root, name);
@@ -156,14 +156,14 @@ test("sync the ZIP allowlist, validate target and persist per-repository state",
   form.set("repository","octocat/different");
   await assert.rejects(publish(form),{message:"target_changed"});
   form.set("repository",repository);
-  assert.equal((await publish(form)).changed,14);
+  assert.equal((await publish(form)).changed,visit.length + scripts.length + 1);
   assert.deepEqual(entries.map(row=>row.path).sort(), [...visit,...scripts,".nojekyll"].sort());
   assert.doesNotMatch(blobs.join(""),/private.pdf|不公开|github_pat_/);
   const text = readFileSync(join(root,".homepage-publish.json"),"utf8");
   assert.equal(JSON.parse(text).commit,head);
   assert(!text.includes(fake));
   assert.equal((await create({access,send})(form)).changed,0);
-  assert.equal(blobs.length,14);
+  assert.equal(blobs.length,visit.length + scripts.length + 1);
   await publish(action("disconnect"));
   await assert.rejects(publish(form), {message:"connect_required"});
   await publish(connect());

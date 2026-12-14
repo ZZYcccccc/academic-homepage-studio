@@ -519,7 +519,8 @@
     },
     "code": {
       "en": "Code",
-      "zh": "代码"
+      "zh": "代码",
+      "icon": "💻"
     },
     "teaching": {
       "en": "Teaching materials",
@@ -623,6 +624,24 @@
       },
       "file": "assets/resources/seminar-notes.md",
       "bytes": 1337
+    },
+    {
+      "id": "homepage-studio",
+      "kind": "link",
+      "category": "code",
+      "tags": [
+        "example"
+      ],
+      "title": {
+        "en": "Academic Homepage Studio",
+        "zh": "学术主页开源模板"
+      },
+      "description": {
+        "en": "Get the source code and instructions for building a bilingual academic website.",
+        "zh": "查看这套双语学术主页的源代码和搭建指南。"
+      },
+      "url": "https://github.com/ZZYcccccc/academic-homepage-studio",
+      "keywords": "GitHub 源码 个人主页 教程"
     }
   ]
 }

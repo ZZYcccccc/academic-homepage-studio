@@ -86,6 +86,15 @@ body:has(.editor[open]) { overflow: hidden; }
 .editor .editor-drop[data-selected] { border-style: solid; }
 .editor-drop[data-selected] strong { color: inherit; }
 .editor-drop[data-selected] small { color: var(--accent); }
+.editor-drop span, .editor .upload-list { min-width: 0; overflow-wrap: anywhere; }
+.editor .upload-list { display: grid; gap: 12px; }
+.editor .upload-list > div { display: flex; align-items: flex-end; gap: 6px; }
+.editor .upload-list label { flex: 1; font-size: 13px; color: var(--secondary); }
+.editor .upload-list input { color: var(--ink); }
+.editor .upload-list button { width: 40px; height: 44px; font-size: 20px; color: var(--secondary); }
+.editor .upload-list button:hover { color: var(--warning); }
+.editor .editor-domain { display: inline-block; margin-top: 5px; color: var(--accent); font-size: 14px; overflow-wrap: anywhere; }
+.editor [hidden] { display: none !important; }
 .editor .editor-drop:is(:hover, [data-drag]) {
   border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface));
 }
@@ -97,6 +106,11 @@ body:has(.editor[open]) { overflow: hidden; }
 .editor-actions {
   display: flex; align-items: center; justify-content: flex-end; gap: 10px;
   border-top: 1px solid var(--line); padding-top: 18px;
+}
+.editor:has(#editor-title) { padding-bottom: 0; scroll-padding-bottom: 80px; }
+.editor:has(#editor-title) .editor-actions {
+  position: sticky; bottom: 0; z-index: 1; background: var(--surface);
+  padding-block: 12px max(14px, env(safe-area-inset-bottom));
 }
 .editor-actions button { min-height: 40px; border-radius: 22px; padding: 8px 18px; color: var(--accent); font-weight: 500; }
 .editor-actions button:hover { background: var(--tint); }

@@ -30,7 +30,7 @@
 
 1. 选择「保留现有资料」逐项替换示例，或选「从空白开始」清空草稿。
 2. 填写姓名和单位，切换中英文、电脑和手机预览。只填一种语言时，另一种语言会沿用已填内容。
-3. 在「资源」中点「添加资源」，选择「上传文件」或[「写纯文本」](docs/guide.zh-CN.md#写纯文本资料)。每份资源可归入一个[分类](docs/guide.zh-CN.md#管理资源分类)，也可添加多个[标签](docs/guide.zh-CN.md#管理资源标签)。
+3. 在「资源 → 添加资源」中选择[批量上传文件](docs/guide.zh-CN.md#上传文件)、[添加外部链接](docs/guide.zh-CN.md#添加外部链接)或[写纯文本和 Markdown](docs/guide.zh-CN.md#写纯文本资料)。每份资源可归入一个[分类](docs/guide.zh-CN.md#管理资源分类)，也可添加多个[标签](docs/guide.zh-CN.md#管理资源标签)。
 4. 点击「保存到本机」，再打开「更多操作 → 访客视图」检查已保存的版本。管理后台会在 `.homepage-backups/` 中备份修改前的数据文件。
 
 ![中文管理后台左侧的个人资料表单和右侧的实时预览](docs/images/editor.png)
@@ -43,7 +43,7 @@
 - **新闻**可置顶多篇博客或研究动态，每篇文章都可以单独分享。
 - **研究**将已发表论文和工作论文按年份分组。访客可以按作者、关键词、年份和发表状态筛选，并导出匹配论文的 BibTeX。
 - **教学与学生**按学校介绍课程和教学大纲，按组展示学生名单。
-- **资源**支持按分类、格式和标签组合搜索。多选标签时可选「同时包含」或「包含任一」。访客可预览、下载文件，阅读纯文本时可调整字号或下载 TXT。置顶只影响资源页的排序。
+- **资源**支持按分类、类型、格式和标签组合搜索。多选标签可选「同时包含」或「包含任一」。访客能打开链接，预览文档、代码和音视频，阅读 Markdown，复制原文或下载文件。置顶只影响资源页的排序。
 
 在示例研究页输入 `treatment`，再选择 `2025` 年，可以看到标题和摘要中的匹配词。
 
@@ -61,7 +61,7 @@
 | 想修改的内容 | 对应文件 |
 | --- | --- |
 | 个人资料、职业与教育经历、教学、学生 | [content.js](content.js) |
-| 论文、新闻、下载资源 | [论文](content/publications.js) · [新闻](content/news.js) · [资源](content/resources.js) |
+| 论文、新闻、资源 | [论文](content/publications.js) · [新闻](content/news.js) · [资源](content/resources.js) |
 | 字体、布局、页面功能 | [style.css](style.css) · [index.html](index.html) · [site.js](site.js) |
 | 恢复示例、找回备份、手动修改字段 | [完整使用指南](docs/guide.zh-CN.md) |
 
@@ -70,5 +70,7 @@
 ## 许可与致谢
 
 项目代码采用 [MIT 许可](LICENSE)。使用者自行添加的资料由相应权利人保留权利。页面布局参考了 [Haolei Weng 的个人主页](https://haoleiweng.github.io/)。
+
+Markdown 排版使用本地自带的 [Marked](https://github.com/markedjs/marked) 解析器，采用 [MIT 许可](assets/marked-LICENSE.md)，无需另行安装。
 
 内置 Roboto 字体采用 [SIL Open Font License 1.1](assets/roboto-LICENSE.txt)。社交图标来自 [Simple Icons 11.15.0](https://github.com/simple-icons/simple-icons/tree/11.15.0)，附有 [CC0 声明](assets/simple-icons-LICENSE.md)。相关品牌名称和商标归各自权利人所有。

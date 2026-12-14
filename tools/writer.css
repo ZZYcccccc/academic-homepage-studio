@@ -107,6 +107,19 @@ body:has(#writer[open]) { overflow: hidden; }
   flex: 1; padding-bottom: min(16vh,140px); scroll-padding-bottom: 14vh;
 }
 #writer .write-sheet[lang="en"] .write-body { line-height: 1.72; }
+#writer .write-sheet [hidden] { display: none; }
+#writer .write-modes {
+  display: flex; align-self: start; gap: 4px; padding: 3px;
+  border-radius: 12px; margin-bottom: 15px; background: var(--wash);
+}
+#writer .write-modes button { min-height: 30px; padding: 5px 12px; font-size: 13px; }
+#writer .write-modes [aria-pressed="true"] { background: var(--paper); box-shadow: 0 1px 4px #21212a21; }
+#writer .markdown-body {
+  flex: 1; min-height: 0; overflow-y: auto; padding-bottom: min(16vh,140px);
+  font: 400 var(--body-size)/1.75 var(--body-font);
+}
+#writer .write-panel .write-format label { margin: 0; }
+#writer #write-copy { color: var(--action); }
 #writer .write-sheet ::selection { color: var(--text); background: color-mix(in srgb, var(--action) 21%, var(--paper)); }
 #writer .write-foot {
   border-bottom: 0; border-top: 1px solid var(--edge);
