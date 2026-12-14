@@ -1,77 +1,61 @@
 # Academic Homepage Studio
 
+[English](README.md) · **简体中文**　|　[使用指南](docs/guide.zh-CN.md) · [贡献指南](CONTRIBUTING.zh-CN.md)
+
 [![Node.js 22 及以上](docs/images/badge-node.svg)](https://nodejs.org/) [![MIT 许可](docs/images/badge-license.svg)](LICENSE)
 
-[English](README.md) · **简体中文** · [使用指南](docs/guide.zh-CN.md)
+用中文编辑器制作中英双语学术主页，展示个人经历、论文、教学和研究资料。所有内容在本机编辑，发布后是静态网站，无需构建、数据库或应用服务器。
 
-用中文表单制作中英双语学术主页。在本机编辑资料，预览手机和电脑上的效果，再直接发布到自己的 GitHub 仓库，或导出静态网站 ZIP。
-
-**[查看在线演示 ↗](https://zzycccccc.github.io/academic-homepage-studio/)** · [使用此模板](https://github.com/ZZYcccccc/academic-homepage-studio/generate) · [下载 main 分支完整模板](https://github.com/ZZYcccccc/academic-homepage-studio/archive/refs/heads/main.zip)
+**[在线演示](https://zzycccccc.github.io/academic-homepage-studio/)** · [使用此模板](https://github.com/ZZYcccccc/academic-homepage-studio/generate) · [下载完整项目](https://github.com/ZZYcccccc/academic-homepage-studio/archive/refs/heads/main.zip)
 
 [![电脑端中文学术主页和手机端深色英文资源页](docs/images/overview-zh-CN.png)](https://zzycccccc.github.io/academic-homepage-studio/)
 
-*截图中的人物、论文和简历均为示例。社交图标默认指向各平台首页，请换成自己的个人链接。*
+## 快速开始
 
-## 先试用
+浏览示例可直接打开[在线演示](https://zzycccccc.github.io/academic-homepage-studio/)，也可以解压完整项目后双击 `index.html`。编辑资料时，先安装 [Node.js 22 或更高版本](https://nodejs.org/)，再在项目目录运行以下命令。
 
-可以先去[研究页](https://zzycccccc.github.io/academic-homepage-studio/#research)筛选论文，或从[资源页](https://zzycccccc.github.io/academic-homepage-studio/#resources)预览和下载示例简历。想离线浏览时，解压完整模板，双击 `index.html` 即可。
+```sh
+node tools/launch.mjs
+```
 
-使用表单编辑时，先安装 [Node.js](https://nodejs.org/) 22 或更高版本。编辑器只在本机运行，无需安装其他依赖。
+也可以在 macOS 双击 `启动编辑.command`，在 Windows 双击 `启动编辑.bat`，或在 Linux 运行 `sh 启动编辑.sh`。请保持终端窗口打开。若浏览器没有自动启动，请打开终端显示的地址，通常是 [127.0.0.1:4173/admin/](http://127.0.0.1:4173/admin/)。
 
-| 系统 | 启动方式 |
-| --- | --- |
-| macOS | 双击 `启动编辑.command` |
-| Windows | 双击 `启动编辑.bat` |
-| Linux | 在项目目录运行 `sh 启动编辑.sh` |
+1. 选择「保留现有资料」，替换示例姓名、单位和社交链接。双语字段只填一种语言时，另一种语言沿用已填内容。
+2. 打开「资源 → 添加资源」，上传文件、写文章或添加外部链接。
+3. 点击「保存到本机」，再打开「更多操作 → 访客视图」。检查两种语言和附件下载后即可[发布](#发布与备份)。
 
-如果解压后启动文件缺少执行权限，或想直接用终端启动，三种系统都可以在项目目录运行 `node tools/launch.mjs`。编辑时请保持终端窗口打开。如果浏览器没有自动弹出，请打开终端里显示的管理地址。
+## 浏览网站
 
-## 换成自己的资料
+| 栏目 | 在演示站试一试 | 使用指南 |
+| --- | --- | --- |
+| [首页](https://zzycccccc.github.io/academic-homepage-studio/#home) | 切换经典和简洁布局、中英文及深浅色。 | [个人资料与栏目](docs/guide.zh-CN.md#资料在哪里填) |
+| [新闻](https://zzycccccc.github.io/academic-homepage-studio/#news) | 筛选动态，打开一篇文章查看独立链接。 | [快捷添加](docs/guide.zh-CN.md#快捷添加) |
+| [研究](https://zzycccccc.github.io/academic-homepage-studio/#research) | 在中文页面搜索 `处理效应`，选择 `2025` 年，将匹配的论文导出为 BibTeX。 | [论文与引用](docs/guide.zh-CN.md#维护研究页) |
+| [教学](https://zzycccccc.github.io/academic-homepage-studio/#teaching)与[学生](https://zzycccccc.github.io/academic-homepage-studio/#students) | 按学校查看课程，按组浏览学生名单。 | [教学与学生资料](docs/guide.zh-CN.md#资料在哪里填) |
+| [资源](https://zzycccccc.github.io/academic-homepage-studio/#resources) | 按分类和标签筛选，切换卡片和列表，再打开示例简历。 | [浏览与排序](docs/guide.zh-CN.md#浏览与排列资源) · [PDF 阅读器](docs/guide.zh-CN.md#在线阅读-pdf) · [分享](docs/guide.zh-CN.md#分享资源) |
 
-1. 选择「保留现有资料」逐项替换示例，或选「从空白开始」清空草稿。
-2. 填写姓名和单位，切换中英文、电脑和手机预览。只填一种语言时，另一种语言会沿用已填内容。
-3. 在「资源 → 添加资源」中选择[批量上传文件](docs/guide.zh-CN.md#上传文件)、[添加外部链接](docs/guide.zh-CN.md#添加外部链接)或[写纯文本和 Markdown](docs/guide.zh-CN.md#写纯文本资料)。每份资源可归入一个[分类](docs/guide.zh-CN.md#管理资源分类)，也可添加多个[标签](docs/guide.zh-CN.md#管理资源标签)。
-4. 点击「保存到本机」，再打开「更多操作 → 访客视图」检查已保存的版本。管理后台会在 `.homepage-backups/` 中备份修改前的数据文件。
+## 本机内容管理
 
-![中文管理后台左侧的个人资料表单和右侧的实时预览](docs/images/editor.png)
+![本机编辑器左侧的个人资料表单和右侧的实时预览](docs/images/editor.png)
 
-## 访客能看到什么
+- **写作与预览。** 中英文独立编辑，实时预览 [Markdown](docs/guide.zh-CN.md#写纯文本资料) 和 [LaTeX 数学公式](docs/guide.zh-CN.md#latex-数学公式)，也可[批量上传文件](docs/guide.zh-CN.md#上传文件)。
+- **整理资源。** 搜索、置顶、调整顺序，批量改[分类](docs/guide.zh-CN.md#管理资源分类)或增删[标签](docs/guide.zh-CN.md#管理资源标签)。可把资源复制为草稿，或从[回收站恢复](docs/guide.zh-CN.md#批量删除资源)。
+- **维护资料库。** [查看历史版本](docs/guide.zh-CN.md#时间与版本)、恢复附件、检测重复文件、检查失效链接，也可[用 JSON 迁移资源](docs/guide.zh-CN.md#资源工具)。修改标题或替换附件后，原资源链接仍然有效。
 
-网站默认使用「简洁」风格。顶栏有两个布局图标，左边是「经典」，右边是「简洁」，蓝色表示当前风格。浏览器会分别记住风格、语言和深浅色选择。
+## 发布与备份
 
-- **首页**展示单位、职位、职业经历、教育经历和学术社交链接。教育经历可选填学校所在地和辅修专业。年份和地点在电脑上靠右对齐，在手机上排到专业下方。
-- **新闻**可置顶多篇博客或研究动态，每篇文章都可以单独分享。
-- **研究**将已发表论文和工作论文按年份分组。访客可以按作者、关键词、年份和发表状态筛选，并导出匹配论文的 BibTeX。
-- **教学与学生**按学校介绍课程和教学大纲，按组展示学生名单。
-- **资源**可切换列表和卡片视图，按名称、时间或文件大小排序。搜索结果高亮关键词，可结合分类、类型和多标签筛选。阅读后返回原位置。在后台可置顶多份资源，拖动调整默认顺序。
-- **[资源管理](docs/guide.zh-CN.md#后台资源管理)** 可搜索和批量改分类、增删标签，把资源复制为草稿，或从回收站恢复。资源工具支持文件查重、外链检查和 JSON 导入导出。草稿、归档和回收站仅保存在本机。
-- 访客能打开链接，预览文档、代码和音视频，阅读 Markdown，复制原文或下载文件。
-- **[LaTeX 数学公式](docs/guide.zh-CN.md#latex-数学公式)** 支持在 Markdown 中实时预览和离线阅读，点击公式即可复制源码。
-- **[分享资源](docs/guide.zh-CN.md#分享资源)** 时，点标题打开详情页，可复制分享链接或下载二维码。修改标题、调整分类或更换附件后，原链接和二维码仍然有效。
-- **[时间与版本](docs/guide.zh-CN.md#时间与版本)** 自动记录创建和更新时间。可按时间排序、填写发布日期和版本说明、恢复旧版文件或正文。历史版本默认仅保存在本机。
-- **[PDF 阅读器](docs/guide.zh-CN.md#在线阅读-pdf)** 支持跳页、全文搜索和高亮、缩放、全屏阅读及原件下载。关闭后保留列表筛选和阅读前的位置。
+| 目标 | 操作 | 数据范围 |
+| --- | --- | --- |
+| 继续编辑 | [保存到本机](docs/guide.zh-CN.md#附件备份与冲突) | 工作副本包含私有资源和本机历史。完整备份时请一并复制隐藏目录。 |
+| 迁移资源 | [导出资源 JSON](docs/guide.zh-CN.md#资源工具) | 包含草稿、归档和本机附件，排除回收站和历史版本。导入后生成新草稿。请妥善保管。 |
+| 手动部署 | [导出网站](docs/guide.zh-CN.md#发布静态文件) | 解压 `homepage-site.zip`，将包含 `.nojekyll` 的全部解压内容上传到静态托管平台。 |
+| 从编辑器发布 | [连接 GitHub](docs/guide.zh-CN.md#从编辑器发布到-github) | 把公开网站文件同步到独立仓库。在发布分支启用 [GitHub Pages](docs/guide.zh-CN.md#首次发布到-github-pages)。 |
 
-在示例研究页输入 `treatment`，再选择 `2025` 年，可以看到标题和摘要中的匹配词。
+**请将工作副本保存在私有位置。** 网站只收录可见栏目中的已发布资源，历史版本默认私有。仍有公开条目引用的共享附件会继续提供下载。下架后请重新发布，旧提交或已经下载的副本仍可能保留原内容。
 
-![组合筛选后剩下一篇论文，标题和摘要中的关键词被高亮显示](docs/images/research.png)
+## 参与贡献
 
-## 发布个人网站
-
-- **一键发布。** 用 `main` 分支的编辑器，在「GitHub 发布设置」中连接自己的公开主页仓库。以后点击「发布到 GitHub」即可更新网站。[查看首次连接步骤](docs/guide.zh-CN.md#从编辑器发布到-github)。
-- **手动上传。** 点击「更多操作 → 导出网站」下载 `homepage-site.zip`。解压到空文件夹，再将包含 `index.html`、`.nojekyll` 和许可文件的全部解压内容上传到发布目录。[查看 GitHub Pages 设置步骤](docs/guide.zh-CN.md#首次发布到-github-pages)。
-
-**请单独保留自己的工作副本。** 两种方式都只发布公开内容和需要的文件，排除后台、令牌、备份、隐藏栏目的条目和未引用的附件。仅保存到本机或导出 ZIP 不会更新线上网站。
-
-## 常用文件
-
-| 想修改的内容 | 对应文件 |
-| --- | --- |
-| 个人资料、职业与教育经历、教学、学生 | [content.js](content.js) |
-| 论文、新闻、资源 | [论文](content/publications.js) · [新闻](content/news.js) · [资源](content/resources.js) |
-| 字体、布局、页面功能 | [style.css](style.css) · [index.html](index.html) · [site.js](site.js) |
-| 恢复示例、找回备份、手动修改字段 | [完整使用指南](docs/guide.zh-CN.md) |
-
-在项目根目录运行 `node --test` 可检查保存、恢复、导出和发布功能。发布测试使用模拟的 GitHub 请求。[查看早期版本说明](docs/releases/v1.0.0.md)。
+在项目根目录运行 `node --test`。[贡献指南](CONTRIBUTING.zh-CN.md)介绍了源码结构、本机测试、发布验收和使用示例资料反馈问题的方法。首个版本的下载说明见 [v1.0.0 发布记录](docs/releases/v1.0.0.md)。
 
 ## 许可与致谢
 

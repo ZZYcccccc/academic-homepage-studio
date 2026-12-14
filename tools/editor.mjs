@@ -1,15 +1,14 @@
 // Local authoring only. The published static site does not need this server.
 import { createServer } from "node:http";
 import { createHash, randomUUID } from "node:crypto";
-import { createReadStream, readFileSync, realpathSync, statSync, unlinkSync } from "node:fs";
+import { createReadStream, readFileSync, realpathSync, statSync } from "node:fs";
 import { extname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { Script } from "node:vm";
 
 import { exportSite } from "./export.mjs";
 import { createPublisher, publishedBase } from "./publish.mjs";
-import { atomicWrite, attachment, checkedExport, editorAttachment, editorResources, savedLink, exampleDraft, existing, fail, maxFile, revision,
-  previewHistory, restoreVersion, saveProject, stringifyContent, versionHistory, writeAttachment } from "./store.mjs";
+import { attachment, checkedExport, editorAttachment, editorResources, savedLink, exampleDraft, existing, fail, maxFile, revision,
+  previewHistory, restoreVersion, saveProject, saveQuickEntry, stringifyContent, versionHistory } from "./store.mjs";
 
 export const project = createHash("sha256").update(realpathSync(resolve(import.meta.dirname, ".."))).digest("hex");
 const token = randomUUID();
@@ -77,7 +76,7 @@ async function serve(req, res) {
   if (name.includes("\\") || name.includes("\0") ||
       name.split("/").some(part => !part || part.startsWith(".")) ||
       !(publicFiles.has(name) || /^(assets|content)\//.test(name))) fail(404, "not_found");
-  const path = preview ? existing(name) : editorAttachment(name);
+  const path = editorAttachment(name, preview);
   if (!statSync(path).isFile()) fail(404, "not_found");
   const download = !preview && name.startsWith("assets/resources/");
   const type = download ? null : types[extname(path).toLowerCase()];
@@ -112,12 +111,8 @@ export function prependEntry(source, name, record, categoryLabel) {
 
 // Keep read/modify/rename synchronous to serialize simultaneous saves. Preserve
 // existing comments and examples, and parse the new script without running it.
-function prepend(name, record, categoryLabel) {
-  const path = `content/${name}.js`;
-  const source = readFileSync(existing(path), "utf8");
-  const next = prependEntry(source, name, record, categoryLabel);
-  new Script(next, { filename: path });
-  atomicWrite(path, next);
+function prepend(name, record, categoryLabel, upload) {
+  saveQuickEntry(name, source => prependEntry(source, name, record, categoryLabel), upload);
 }
 
 async function handleForm(req, kind, res) {
@@ -161,16 +156,10 @@ async function handleForm(req, kind, res) {
     const upload = await attachment(form.get("file"), "file");
     const { filename, bytes, path: file } = upload;
     if (!title.en && !title.zh) title.en = title.zh = filename;
-    const path = writeAttachment(upload);
-    try {
-      const stamp = new Date().toISOString();
-      prepend(kind, { id, createdAt: stamp, updatedAt: stamp, version: "v1.0",
-        category, pinned, keywords: text("keywords"), title, description: pair("description"),
-        file, filename, bytes: bytes.length }, categoryLabel);
-    } catch (error) {
-      unlinkSync(path);
-      throw error;
-    }
+    const stamp = new Date().toISOString();
+    prepend(kind, { id, createdAt: stamp, updatedAt: stamp, version: "v1.0",
+      category, pinned, keywords: text("keywords"), title, description: pair("description"),
+      file, filename, bytes: bytes.length }, categoryLabel, upload);
   }
   return { id };
 }

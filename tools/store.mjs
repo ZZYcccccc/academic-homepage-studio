@@ -19,7 +19,7 @@ const keys = Object.values(scripts).flat();
 const libraryFile = ".homepage-library/entries.json";
 const resourceFile = "content/resources.js";
 export const published = row => row.status === undefined || row.status === "published";
-const versions = createVersions({ root, existing, folder, maxFile, fail });
+const versions = createVersions({ root, existing, editorAttachment, folder, maxFile, fail });
 
 export function fail(status, code) {
   throw Object.assign(new Error(code), { status });
@@ -399,7 +399,7 @@ async function prepareFiles(form, data, changed) {
       const path = "assets/resources/" + name;
       item.bytes = bytes.length;
       // Never overwrite an unrelated file that happens to use the original name.
-      if (existsSync(join(root, path)) && !sameFile(path, bytes)) {
+      if (existsSync(join(root, vault(path))) || (existsSync(join(root, path)) && !sameFile(path, bytes))) {
         if (!uploads.has(key)) uploads.set(key, {
           bytes, path: "assets/resources/" + randomUUID() + extname(name)
         });
@@ -567,8 +567,18 @@ export function atomicWrite(file, contents) {
 // A file referenced by a public copy, publication or course stays available.
 const managedResource = name => /^assets\/resources\/[^./\\%?#:*"<>|\p{Cc}][^/\\%?#:*"<>|\p{Cc}]*$/u.test(name);
 const vault = name => ".homepage-library/files/" + basename(name);
-export function editorAttachment(name) {
-  if (managedResource(name) && existsSync(join(root, vault(name)))) return existing(vault(name));
+const publicReferences = files => referenceText(Object.keys(scripts).map(key => files[key]).join("\n"));
+
+export function editorAttachment(name, preview = false) {
+  if (managedResource(name) && existsSync(join(root, vault(name)))) {
+    // Restoring files over a working copy can leave two versions on disk.
+    // The restored catalog determines which one to serve, including in preview.
+    const files = snapshot();
+    if (!publicReferences(files).includes(referenceText(name))) {
+      if (preview || !privateEntries(files).some(({ item }) => item.file === name)) fail(404, "not_found");
+      return existing(vault(name));
+    }
+  }
   return existing(name);
 }
 
@@ -577,13 +587,29 @@ function arrangeAttachments(before, after, destination, undo) {
   const previous = files(before);
   const next = files(after);
   if (!previous.size && !next.size) return;
-  const publicText = referenceText(Object.keys(scripts).map(key => after[key]).join("\n"));
+  const priorText = publicReferences(before);
+  const publicText = publicReferences(after);
   folder(".homepage-library");
   folder(".homepage-library/files");
   for (const file of new Set([...previous, ...next])) {
     const hidden = vault(file);
-    const visible = publicText.includes(referenceText(file));
-    const wasPrivate = existsSync(join(root, hidden));
+    const ref = referenceText(file);
+    const visible = publicText.includes(ref);
+    const hadPublic = priorText.includes(ref);
+    const hasVault = existsSync(join(root, hidden));
+    const hasPublic = existsSync(join(root, file));
+    const wasPrivate = hasVault && !hadPublic;
+    if (hasPublic && hasVault) {
+      // Preserve the superseded copy too, without overwriting a restored file.
+      const stale = wasPrivate ? file : hidden;
+      const path = existing(stale);
+      if (!statSync(path).isFile()) fail(400, "invalid_file");
+      const backup = join(destination, stale);
+      mkdirSync(dirname(backup), { recursive: true });
+      if (existsSync(backup)) fail(409, "conflict");
+      renameSync(path, backup);
+      undo.push(() => renameSync(backup, path));
+    }
     const keepPrivate = next.has(file) && !visible;
     if (wasPrivate === keepPrivate) continue;
     const from = wasPrivate ? hidden : file;
@@ -594,6 +620,13 @@ function arrangeAttachments(before, after, destination, undo) {
     if (!statSync(source).isFile()) fail(400, "invalid_file");
     const target = retiring ? join(destination, hidden) : join(folder(dirname(to)), basename(to));
     if (retiring) mkdirSync(dirname(target), { recursive: true });
+    // Keep the bytes at the original relative path in the backup. A same-path
+    // replacement already saved the older bytes before writing the new ones.
+    if (!retiring && (wasPrivate || hadPublic)) {
+      const backup = join(destination, from);
+      mkdirSync(dirname(backup), { recursive: true });
+      if (!existsSync(backup)) copyFileSync(source, backup, constants.COPYFILE_EXCL);
+    }
     if (existsSync(target)) fail(409, "conflict");
     renameSync(source, target);
     undo.push(() => renameSync(target, source));
@@ -611,10 +644,12 @@ function commit(before, after, uploads, previous) {
   try {
     versions.archive(previous, undo);
     for (const file of changedFiles) {
-      if (before[file] === undefined) continue;
+      // Replaying the first private save must also clear the new ledger.
+      const prior = before[file] ?? (file === libraryFile ? "[]\n" : undefined);
+      if (prior === undefined) continue;
       const path = join(destination, file);
       mkdirSync(dirname(path), { recursive: true });
-      writeFileSync(path, before[file], { flag: "wx" });
+      writeFileSync(path, prior, { flag: "wx" });
     }
     for (const file of uploads) {
       if (file.replace) {
@@ -657,6 +692,22 @@ function commit(before, after, uploads, previous) {
     }
     throw error;
   }
+}
+
+// Older quick forms still prepend a single entry. Keep the original script
+// formatting while using the same backup and rollback path as the full editor.
+export function saveQuickEntry(name, prepend, upload) {
+  requireData(name === "news" || name === "resources");
+  const file = `content/${name}.js`;
+  const before = snapshot();
+  const after = { ...before, [file]: prepend(before[file]) };
+  new Script(after[file], { filename: file });
+  if (name === "resources") {
+    const entries = privateEntries(before);
+    for (const entry of entries) entry.index++;
+    if (entries.length) after[libraryFile] = stringifyContent(entries);
+  }
+  commit(before, after, upload ? [upload] : [], []);
 }
 
 export async function saveProject(form, restoreId) {

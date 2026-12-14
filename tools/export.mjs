@@ -209,7 +209,7 @@ async function offlineNotes(files, data) {
   if (data.profile.settings?.hidden?.includes("resources")) return;
   const notes = Object.create(null);
   for (const item of data.resources) {
-    if (!published(item) || item.kind || types.describe(item).type !== "markdown") continue;
+    if (!published(item) || !item.file || types.describe(item).type !== "markdown") continue;
     const name = assetName(item.file);
     if (!name || !files.has(name)) continue;
     try {

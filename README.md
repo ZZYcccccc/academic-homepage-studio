@@ -1,77 +1,61 @@
 # Academic Homepage Studio
 
+**English** · [简体中文](README.zh-CN.md)　|　[User guide](docs/guide.en.md) · [Contributing](CONTRIBUTING.md)
+
 [![Node.js 22 or later](docs/images/badge-node.svg)](https://nodejs.org/) [![MIT license](docs/images/badge-license.svg)](LICENSE)
 
-**English** · [简体中文](README.zh-CN.md) · [User guide](docs/guide.en.md)
+Build a bilingual academic website for your profile, publications, teaching and research materials. Edit locally in a Chinese-language interface, then publish a static site in English and Chinese. Hosting requires no build step, database or application server.
 
-Build a personal academic website in English and Chinese. Edit and preview your site locally, then publish directly to your own GitHub repository or export a static ZIP.
+**[Live demo](https://zzycccccc.github.io/academic-homepage-studio/)** · [Use this template](https://github.com/ZZYcccccc/academic-homepage-studio/generate) · [Download the full project](https://github.com/ZZYcccccc/academic-homepage-studio/archive/refs/heads/main.zip)
 
-**[Explore the live demo ↗](https://zzycccccc.github.io/academic-homepage-studio/)** · [Use this template](https://github.com/ZZYcccccc/academic-homepage-studio/generate) · [Download ZIP from main](https://github.com/ZZYcccccc/academic-homepage-studio/archive/refs/heads/main.zip)
+[![English desktop homepage and Chinese resource library on a phone in dark mode](docs/images/overview-en.png)](https://zzycccccc.github.io/academic-homepage-studio/)
 
-[![A desktop profile in English next to the Chinese resource library on a phone in dark mode](docs/images/overview-en.png)](https://zzycccccc.github.io/academic-homepage-studio/)
+## Quick start
 
-*The profile, papers and CV are examples. The social icons point to platform homepages until you add your own links.*
+To browse the examples, open the [live demo](https://zzycccccc.github.io/academic-homepage-studio/) or extract the full project and open `index.html`. To edit, install [Node.js 22 or later](https://nodejs.org/) and run this command in the project folder.
 
-## Try the template
+```sh
+node tools/launch.mjs
+```
 
-Visit [Research](https://zzycccccc.github.io/academic-homepage-studio/#research) to filter papers, or [Resources](https://zzycccccc.github.io/academic-homepage-studio/#resources) to preview and download the sample CV. To browse offline, extract the ZIP and open `index.html`.
+You can also double-click `启动编辑.command` on macOS or `启动编辑.bat` on Windows. On Linux, run `sh 启动编辑.sh`. Keep the terminal open. If the browser does not open, follow the printed address, usually [127.0.0.1:4173/admin/](http://127.0.0.1:4173/admin/).
 
-To edit with forms, install [Node.js](https://nodejs.org/) 22 or later. The editor runs locally and uses only built-in Node.js modules. Its controls are in Chinese, with [English instructions for each section](docs/guide.en.md#find-a-setting-or-section).
+1. Choose **保留现有资料** (Keep existing content). Replace the sample name, affiliation and social links. Enter both translations or leave one blank to reuse the other.
+2. Open **资源 → 添加资源** (Resources → Add resource). Upload a file, write an article or add a web link.
+3. Choose **保存到本机** (Save locally), then **更多操作 → 访客视图** (More actions → Visitor view). Check both languages and downloads before [publishing](#publish-and-back-up).
 
-| Platform | Start the editor |
-| --- | --- |
-| macOS | Double-click `启动编辑.command` |
-| Windows | Double-click `启动编辑.bat` |
-| Linux | Run `sh 启动编辑.sh` in the project folder |
+## Explore the site
 
-On any platform you can also run `node tools/launch.mjs` from the project folder, including when a ZIP extractor drops executable permissions. Keep the terminal open. If the browser doesn’t open automatically, use the address printed in the terminal.
+| Section | Try it in the demo | Guide |
+| --- | --- | --- |
+| [Home](https://zzycccccc.github.io/academic-homepage-studio/#home) | Switch between Classic and Modern, change languages and toggle dark mode. | [Profile and sections](docs/guide.en.md#find-a-setting-or-section) |
+| [News](https://zzycccccc.github.io/academic-homepage-studio/#news) | Filter posts and open a story with its own link. | [Quick posting](docs/guide.en.md#add-a-post-or-upload-a-file-quickly) |
+| [Research](https://zzycccccc.github.io/academic-homepage-studio/#research) | In English, search for `treatment`, select `2025` and export the matching citation as BibTeX. | [Papers and citations](docs/guide.en.md#papers-search-and-citations) |
+| [Teaching](https://zzycccccc.github.io/academic-homepage-studio/#teaching) and [Students](https://zzycccccc.github.io/academic-homepage-studio/#students) | Browse courses by institution and students by group. | [Teaching and student records](docs/guide.en.md#profile-history-and-teaching) |
+| [Resources](https://zzycccccc.github.io/academic-homepage-studio/#resources) | Filter by category and tags, switch between cards and a list, then read the sample CV. | [Browsing](docs/guide.en.md#browse-and-order-resources) · [PDF reader](docs/guide.en.md#read-a-pdf) · [Sharing](docs/guide.en.md#share-a-resource) |
 
-## Make it yours
+## Manage content locally
 
-1. Choose **保留现有资料** to replace the examples one at a time or **从空白开始** for a blank draft.
-2. Enter your name and affiliation. Preview the page in both languages and at phone or desktop width. When one translation is missing, the site shows the available text.
-3. Under **资源 → 添加资源**, [upload files in batches](docs/guide.en.md#upload-a-file), [add a web link](docs/guide.en.md#add-a-web-link) or [write plain text or Markdown](docs/guide.en.md#write-a-plain-text-resource). Organize items by [category](docs/guide.en.md#manage-resource-categories) and [tags](docs/guide.en.md#manage-resource-tags).
-4. Click **保存到本机** to save locally. Open **更多操作 → 访客视图** to check the saved version. The editor keeps backups of changed data files in `.homepage-backups/`.
+![The local editor with a Chinese profile form and live preview](docs/images/editor.png)
 
-![Local editor showing the profile form and a live preview](docs/images/editor.png)
+- **Write and preview.** Edit each language independently, preview [Markdown](docs/guide.en.md#write-a-plain-text-resource) and [LaTeX math](docs/guide.en.md#latex-math), or [upload multiple files](docs/guide.en.md#upload-a-file).
+- **Organize resources.** Search, pin and reorder entries. Apply [categories](docs/guide.en.md#manage-resource-categories) or [tags](docs/guide.en.md#manage-resource-tags) in bulk. Copy an entry as a draft or [restore it from Trash](docs/guide.en.md#delete-resources-in-bulk).
+- **Maintain your library.** [Review versions](docs/guide.en.md#dates-and-versions), restore an attachment, check for duplicates and broken links, or [transfer resources as JSON](docs/guide.en.md#resource-tools). Titles and attachments can change while the resource link stays the same.
 
-## What visitors can do
+## Publish and back up
 
-The site opens in **Modern** by default. In the top bar, choose the left layout icon for **Classic** or the right one for **Modern**. The active icon is blue. The browser remembers the layout, language and light or dark mode separately.
+| Goal | Action | What it contains |
+| --- | --- | --- |
+| Keep editing | [Save locally](docs/guide.en.md#attachments-backups-and-conflicts) | The working project includes private resources and local history. Back up the whole folder, including hidden directories. |
+| Transfer resources | [Resource JSON](docs/guide.en.md#resource-tools) | Includes drafts, archives and local attachments. Excludes Trash and version history. Imports create new drafts. Keep this file private. |
+| Deploy manually | [Export website](docs/guide.en.md#export-and-publish) | Extract `homepage-site.zip` and upload its contents, including `.nojekyll`, to a static host. |
+| Publish from the editor | [Connect GitHub](docs/guide.en.md#publish-from-the-editor) | Sends public site files to a separate repository. Enable [GitHub Pages](docs/guide.en.md#first-deployment-to-github-pages) on the publishing branch. |
 
-- **Home** shows your affiliation, professional experience, education and academic profiles. Education entries can include a location and a minor. Dates and locations move below the degree on phones.
-- **News** lets you pin important posts above other blog articles and research updates. Each article has a shareable link.
-- **Research** groups published and working papers by year. Filter by author, keyword, year or status, then export the matching citations as BibTeX.
-- **Teaching and Students** organize courses, syllabi and student groups.
-- **Resources** offers list and card views, highlighted search results and filters for categories, file types and tags. Visitors can sort by name, date or file size, then return from an entry without losing their place. Pin several items and arrange them in the editor to set the default order.
-- **[Resource management](docs/guide.en.md#manage-resources)** includes search, bulk category and tag changes, draft copies and recovery from Trash. Check duplicate files and external links or transfer resources as JSON. Drafts, archived items and Trash stay local.
-- Visitors can open links, preview documents, code and media, read Markdown, copy the source or download files.
-- **[LaTeX math](docs/guide.en.md#latex-math)** renders offline in Markdown. Preview equations as you type and click any formula to copy its source.
-- **[Share a resource](docs/guide.en.md#share-a-resource)** by selecting its title and copying the page link or downloading a QR code. The link stays the same when you rename the entry, change its category or replace its file.
-- **[Dates and versions](docs/guide.en.md#dates-and-versions)** track creation and update times. Sort by either date, set a publication date, write release notes and restore older files or text. History stays private on your computer by default.
-- **[PDF reader](docs/guide.en.md#read-a-pdf)** opens in place with page navigation, highlighted search results, zoom, full screen and the original download. Closing it restores the filtered list.
+**Keep your working copy private.** Only published resources in visible sections go into the site. History is private by default. A shared attachment remains available while a public entry needs it. Republish after taking content down. Earlier commits or downloaded copies may persist.
 
-Try searching for `treatment` and selecting `2025` in the sample research page.
+## Contributing
 
-![A keyword and year filter narrow four papers down to one, with matching terms highlighted in the abstract](docs/images/research.png)
-
-## Publish your site
-
-- **Direct to GitHub.** Use the editor from `main`. Connect a dedicated public repository in **GitHub 发布设置** (GitHub settings). Click **发布到 GitHub** (Publish to GitHub) to update the site from the editor. [Set up publishing](docs/guide.en.md#publish-from-the-editor).
-- **Manual upload.** Click **更多操作 → 导出网站** to download `homepage-site.zip`. Extract it into an empty folder and upload its contents, including `index.html`, `.nojekyll` and the license files. [Set up GitHub Pages](docs/guide.en.md#first-deployment-to-github-pages).
-
-**Keep your working copy private.** Both methods include public entries and the files they reference. They exclude the editor, credentials, backups, hidden entries and unused attachments. Saving locally or exporting a ZIP leaves your live site unchanged.
-
-## Working with the files
-
-| Task | Where to look |
-| --- | --- |
-| Edit your profile, experience, education, courses or students | [content.js](content.js) |
-| Update papers, posts or resources | [Publications](content/publications.js) · [News](content/news.js) · [Resources](content/resources.js) |
-| Change typography, layout or page behavior | [style.css](style.css) · [index.html](index.html) · [site.js](site.js) |
-| Restore examples, recover a backup or edit fields by hand | [Full user guide](docs/guide.en.md) |
-
-Run `node --test` from the project root to check storage, exports and publishing. Tests simulate GitHub requests. [Earlier release notes](docs/releases/v1.0.0.md)
+Run `node --test` from the project root. The [contributor guide](CONTRIBUTING.md) covers the source layout, local tests, release checks and how to report a problem with sample data. See the [v1.0.0 release notes](docs/releases/v1.0.0.md) for the original release.
 
 ## License and credits
 

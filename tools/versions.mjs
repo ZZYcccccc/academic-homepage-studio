@@ -54,7 +54,7 @@ export function savedResources(source) {
   } catch { return []; }
 }
 
-export function createVersions({ root, existing, folder, maxFile, fail }) {
+export function createVersions({ root, existing, editorAttachment, folder, maxFile, fail }) {
   function validate(row) {
     const date = row.publishedOn;
     if (date !== undefined && date !== "" && (typeof date !== "string" || !/^\d{4}-\d\d-\d\d$/.test(date)
@@ -108,12 +108,9 @@ export function createVersions({ root, existing, folder, maxFile, fail }) {
     let name;
     try { name = decodeURIComponent(file.split(/[?#]/, 1)[0]).replace(/^\.\//, ""); } catch { return; }
     if (!/^assets\/(?:resources|uploads)\/[^./\\\0][^/\\\0]*$/.test(name)) return;
-    if (!existsSync(join(root, name))) {
-      if (!name.startsWith("assets/resources/")) return;
-      name = ".homepage-library/files/" + basename(name);
-      if (!existsSync(join(root, name))) return;
-    }
-    const path = existing(name);
+    if (!existsSync(join(root, name)) && !(name.startsWith("assets/resources/") &&
+        existsSync(join(root, ".homepage-library/files", basename(name))))) return;
+    const path = editorAttachment(name);
     const info = statSync(path);
     if (!info.isFile() || info.size > maxFile) fail(400, "invalid_file");
     return path;
