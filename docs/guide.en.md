@@ -67,6 +67,15 @@ To update your CV, expand **个人简历（CV）** and choose **更换文件** (
 
 Choose **资源 → 添加资源 → 添加外部链接**. Paste a full `https://` or `http://` URL without embedded credentials. Add a title in Chinese, English or both. Descriptions are optional in either language. Check the domain, choose a category and tags, then save. Visitors see the domain and can use **Open** to visit the destination in a new tab or **Copy link** to copy its address.
 
+### Read a PDF
+
+Choose **Preview PDF** in the resource list or **在线预览** in an expanded entry in the editor. You can check a new or replacement PDF before saving. The browser loads the reader on demand and processes the file locally.
+
+- Use the arrows to turn pages, or enter a page number and press Return. On phones, page and zoom controls sit at the bottom. **Fit to width** resets the zoom.
+- Select the magnifying glass or press ⌘F or Ctrl+F. The reader jumps to the first match and highlights it. Use the up and down arrows to move between up to 1,000 matches. Image-only scans have no searchable text layer.
+- Use the full-screen button to expand the reader. Where native full screen is unavailable, the reader fills the window. The download button saves the original, including password-protected files or files the reader cannot display.
+- Choose the back arrow or press Escape to close the reader. Visitors can also use browser Back. The resource list keeps its filters and scroll position.
+
 ### Delete resources in bulk
 
 1. Open **资源 → 批量删除** (Bulk delete). Check the items to remove or choose **全选** (Select all), then **下一步** (Next).
@@ -156,7 +165,7 @@ For later updates, click **发布到 GitHub** again. Unchanged files need no new
 
 The export includes the page, styles, scripts, project MIT license, visible section data, fonts, icons, their licenses and the local attachments used by public entries. External links stay intact. Keep local attachments under `assets/`. A missing public file prevents export. The archive excludes the editor, launchers, original example pack, backups, unused attachments and entries from hidden sections. Hiding a section preserves its local data. A shared attachment stays in the archive if any public entry links to it.
 
-The ZIP includes [Marked](../assets/marked-LICENSE.md), a local MIT-licensed Markdown parser. For manual deployment, copy the entire exported `assets/` folder, including `resource-types.js`, `markdown.css`, `marked.umd.js` and `marked-LICENSE.md`.
+The ZIP includes [Marked](../assets/marked-LICENSE.md), a local MIT-licensed Markdown parser. For manual deployment, copy the entire exported `assets/` folder, including `resource-types.js`, `markdown.css`, `marked.umd.js`, `marked-LICENSE.md`, the reader scripts and styles and the complete `pdfjs/` directory with its [notices](../assets/pdfjs/LICENSE.txt).
 
 Allow enough temporary disk space for the archive. ZIP32 exports must be smaller than 4 GiB and contain fewer than 65,535 files.
 
@@ -205,7 +214,7 @@ On the [Resources page](http://127.0.0.1:4173/preview/#resources), Modern shows 
 
 Search covers titles, text entries, descriptions, categories, tags, types, formats, filenames, web addresses and keywords in both languages. It skips attachment contents. Try `文献 Excel` with the samples. Every space-separated term must match. **×** clears the query and keeps the filters. **Reset filters** restores the full list.
 
-In visitor view or on the published site, **Preview** opens supported images, PDFs, audio and video, including MP3 and MP4. Playback depends on your browser. Text previews support files up to 256 KiB, including TXT, CSV, TSV and source code. Choose **Read** for formatted `.md` attachments. **Copy text** copies the original source. Code and raw HTML display as text and never run. Opening `index.html` directly limits attachment previews to images, audio and video. Download any file you cannot preview.
+In visitor view or on the published site, **Preview** opens supported images, audio and video, including MP3 and MP4. Playback depends on your browser. Text previews support files up to 256 KiB, including TXT, CSV, TSV and source code. Choose **Read** for formatted `.md` attachments. **Copy text** copies the original source. Code and raw HTML display as text and never run. Opening `index.html` directly limits attachment previews to images, audio and video. Download any file you cannot preview.
 
 ### Papers, search and citations
 

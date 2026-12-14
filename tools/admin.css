@@ -375,6 +375,10 @@ summary[data-category-key].dragging { opacity: .45; }
 .file-drop strong { display: block; font-size: 14px; font-weight: 550; }
 .file-drop span span { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
 .file-drop + .help { margin-top: 7px; }
+.resource-edit .pdf-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 3px -8px 0; }
+.pdf-actions :is(button, a) { color: var(--accent); font-size: 13px; min-height: 44px; padding-inline: 8px; }
+.pdf-actions svg { width: 16px; height: 16px; }
+.pdf-actions a:hover { background: var(--tint); }
 .file-preview {
   background: var(--control); border-radius: 14px; overflow: hidden;
   display: grid; grid-template-columns: minmax(0,1fr); place-items: center; min-height: 200px; color: var(--muted); font-size: 13px;
@@ -384,7 +388,6 @@ summary[data-category-key].dragging { opacity: .45; }
 .file-preview video { width: 100%; max-height: 400px; }
 .file-preview audio { width: calc(100% - 24px); }
 .file-preview:has(audio) { min-height: 100px; }
-.file-preview iframe { display: block; border: 0; width: 100%; height: clamp(320px, 54dvh, 600px); }
 .file-preview > pre, .file-preview .markdown-body {
   margin: 0; padding: 18px; width: 100%; max-height: 380px; overflow: auto; align-self: start;
   color: var(--ink); overscroll-behavior: contain;
@@ -396,7 +399,7 @@ summary[data-category-key].dragging { opacity: .45; }
   .resource-edit { flex-direction: column; gap: 16px; }
   .resource-edit > * { width: 100%; flex: none; }
   .file-preview { min-height: 100px; }
-  .file-preview :is(img, video, pre, iframe, .markdown-body) { max-height: 230px; }
+  .file-preview :is(img, video, pre, .markdown-body) { max-height: 230px; }
 }
 @media(max-width: 1180px) {
   :root { --nav: 174px; }

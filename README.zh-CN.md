@@ -14,7 +14,7 @@
 
 ## 先试用
 
-可以先去[研究页](https://zzycccccc.github.io/academic-homepage-studio/#research)筛选论文，或从[资源页](https://zzycccccc.github.io/academic-homepage-studio/#resources)下载示例简历。想离线浏览时，解压完整模板，双击 `index.html` 即可。
+可以先去[研究页](https://zzycccccc.github.io/academic-homepage-studio/#research)筛选论文，或从[资源页](https://zzycccccc.github.io/academic-homepage-studio/#resources)预览和下载示例简历。想离线浏览时，解压完整模板，双击 `index.html` 即可。
 
 使用表单编辑时，先安装 [Node.js](https://nodejs.org/) 22 或更高版本。编辑器只在本机运行，无需安装其他依赖。
 
@@ -44,6 +44,7 @@
 - **研究**将已发表论文和工作论文按年份分组。访客可以按作者、关键词、年份和发表状态筛选，并导出匹配论文的 BibTeX。
 - **教学与学生**按学校介绍课程和教学大纲，按组展示学生名单。
 - **资源**支持按分类、类型、格式和标签组合搜索。多选标签可选「同时包含」或「包含任一」。访客能打开链接，预览文档、代码和音视频，阅读 Markdown，复制原文或下载文件。置顶只影响资源页的排序。
+- **[PDF 阅读器](docs/guide.zh-CN.md#在线阅读-pdf)** 支持跳页、全文搜索和高亮、缩放、全屏阅读及原件下载。关闭后保留列表筛选和阅读前的位置。
 
 在示例研究页输入 `treatment`，再选择 `2025` 年，可以看到标题和摘要中的匹配词。
 
@@ -70,6 +71,8 @@
 ## 许可与致谢
 
 项目代码采用 [MIT 许可](LICENSE)。使用者自行添加的资料由相应权利人保留权利。页面布局参考了 [Haolei Weng 的个人主页](https://haoleiweng.github.io/)。
+
+阅读器基于 [Mozilla PDF.js](https://github.com/mozilla/pdf.js)，采用 Apache 2.0 许可。库、字符映射、字体和图像解码器的许可随[项目一同提供](assets/pdfjs/LICENSE.txt)。
 
 Markdown 排版使用本地自带的 [Marked](https://github.com/markedjs/marked) 解析器，采用 [MIT 许可](assets/marked-LICENSE.md)，无需另行安装。
 

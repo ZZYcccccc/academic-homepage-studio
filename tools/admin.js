@@ -196,16 +196,30 @@
     return icon(type === "document" ? "file" : type === "text" && item.kind === "text" ? "edit" : type);
   }
 
+  function localFileURL(key) {
+    const upload = uploads.get(key);
+    if (upload) return upload.url;
+    const base = location.origin + "/preview/";
+    if (!URL.canParse(key, base)) return "";
+    const url = new URL(key, base);
+    return url.origin === location.origin && url.pathname.startsWith("/preview/assets/") ? url.href : "";
+  }
+
   function resourceFileField(path, item) {
-    const name = uploads.get(item.file)?.file.name || item.filename || item.file?.split("/").pop();
+    const name = uploads.get(item.file)?.file.name || item.filename || item.file?.split(/[?#]/)[0].split("/").pop();
     const action = item.file ? "更换文件" : "选择文件";
     const caption = name
       ? `<strong>${escape(name)}</strong><span>${item.bytes ? fileSize(item.bytes) + " · " : ""}${action}</span>`
       : "<strong>拖入文件，或点按选择多个文件</strong><span>每个文件最多 50 MB，每次保存共 160 MB</span>";
     const original = uploads.get(item.file)?.previous || item.file;
     const hint = original?.startsWith("assets/") ? help("更换文件后，分享链接保持不变。更换格式或共用附件时，直接下载地址可能更新。") : "";
+    const pdf = resourceTypes.describe(item).type === "pdf" && localFileURL(item.file);
+    const actions = pdf ? `<div class="pdf-actions">
+      ${button(icon("eye") + "在线预览", 'data-pdf-preview aria-haspopup="dialog"')}
+      <a class="visit" href="${escape(pdf)}" download="${escape(name)}">${icon("download")}下载原文件</a>
+    </div>` : "";
     return `<div><label class="upload file-drop">${item.file ? resourceGlyph(item) : icon("upload")}
-      <span>${caption}</span><input name="${path}.file" type="file" aria-label="${action}" ${item.file ? "" : "multiple"}></label>${hint}</div>`;
+      <span>${caption}</span><input name="${path}.file" type="file" aria-label="${action}" ${item.file ? "" : "multiple"}></label>${actions}${hint}</div>`;
   }
 
   // Each expanded row owns one preview. Files from disk stay local, and file
@@ -226,7 +240,8 @@
     const item = get(entry.dataset.entry);
     if (!pane || !item?.file || !entry.isConnected) return;
     const { type, mime } = resourceTypes.describe(item);
-    if (!mime) return;
+    // Only load PDFs when the reader is opened, including for staged uploads.
+    if (!mime || type === "pdf") return;
     closeFilePreview(entry);
     const abort = new AbortController();
     const state = { pane, abort };
@@ -240,8 +255,8 @@
     try {
       let file = uploads.get(item.file)?.file;
       if (!file) {
-        const url = new URL(item.file, location.origin + "/preview/");
-        if (url.origin !== location.origin || !url.pathname.startsWith("/preview/assets/")) return;
+        const url = localFileURL(item.file);
+        if (!url) return;
         const response = await fetch(url, { signal: abort.signal, redirect: "error" });
         if (!response.ok) return inform("本机附件暂时无法预览。");
         file = await response.blob();
@@ -262,13 +277,7 @@
           body.textContent = text;
         }
       } else {
-        if (type === "pdf") {
-          if (await file.slice(0, 5).text() !== "%PDF-") return inform("无法识别 PDF 格式，请核对文件。");
-          if (abort.signal.aborted) return;
-          if (navigator.pdfViewerEnabled === false) return inform("浏览器不支持内嵌 PDF 预览，仍可保存文件。");
-          media = document.createElement("iframe");
-          media.title = label;
-        } else if (type === "image") {
+        if (type === "image") {
           media = new Image();
           media.alt = label;
         } else if (type === "audio" || type === "video") {
@@ -280,7 +289,7 @@
         media.onerror = () => inform("浏览器无法预览此文件，仍可保存。");
         // Use the original filename's MIME type even for .download files.
         state.url = URL.createObjectURL(file.slice(0, file.size, mime));
-        media.src = state.url + (type === "pdf" ? "#toolbar=0&navpanes=0&view=FitH" : "");
+        media.src = state.url;
       }
       media.setAttribute("aria-label", label);
       pane.replaceChildren(media);
@@ -1346,6 +1355,15 @@
     const target = event.target.closest("button");
     if (!target || operation) return;
     const { add, remove, move, by, clear } = target.dataset;
+    if (target.hasAttribute("data-pdf-preview")) {
+      const item = get(target.closest("[data-entry]").dataset.entry);
+      const link = target.parentElement.querySelector("a[download]");
+      if (typeof pdfReader === "undefined") return error("暂时无法预览 PDF，请下载原文件后查看。");
+      return pdfReader.open({
+        url: link.href, filename: link.download, title: title(item.title) || link.download,
+        language: "zh"
+      });
+    }
     if (target.hasAttribute("data-batch-move")) return openBatch();
     if (target.hasAttribute("data-batch-delete")) return openBatch(true);
     if (target.hasAttribute("data-undo-delete")) return undoDelete();

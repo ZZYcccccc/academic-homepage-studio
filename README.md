@@ -14,7 +14,7 @@ Build a personal academic website in English and Chinese. Edit and preview your 
 
 ## Try the template
 
-Visit [Research](https://zzycccccc.github.io/academic-homepage-studio/#research) to filter papers, or [Resources](https://zzycccccc.github.io/academic-homepage-studio/#resources) to download the sample CV. To browse offline, extract the ZIP and open `index.html`.
+Visit [Research](https://zzycccccc.github.io/academic-homepage-studio/#research) to filter papers, or [Resources](https://zzycccccc.github.io/academic-homepage-studio/#resources) to preview and download the sample CV. To browse offline, extract the ZIP and open `index.html`.
 
 To edit with forms, install [Node.js](https://nodejs.org/) 22 or later. The editor runs locally and uses only built-in Node.js modules. Its controls are in Chinese, with [English instructions for each section](docs/guide.en.md#find-a-setting-or-section).
 
@@ -44,6 +44,7 @@ The site opens in **Modern** by default. In the top bar, choose the left layout 
 - **Research** groups published and working papers by year. Filter by author, keyword, year or status, then export the matching citations as BibTeX.
 - **Teaching and Students** organize courses, syllabi and student groups.
 - **Resources** combines search with category, type, format and tag filters. Match all or any selected tags. Visitors can open links, preview documents, code and media, read Markdown, copy the source or download files. Pinned resources appear first on this page only.
+- **[PDF reader](docs/guide.en.md#read-a-pdf)** opens in place with page navigation, highlighted search results, zoom, full screen and the original download. Closing it restores the filtered list.
 
 Try searching for `treatment` and selecting `2025` in the sample research page.
 
@@ -70,6 +71,8 @@ Run `node --test` from the project root to check storage, exports and publishing
 ## License and credits
 
 The project code is available under the [MIT license](LICENSE). Authors retain their rights to the content they add. The layout takes inspiration from [Haolei Weng’s homepage](https://haoleiweng.github.io/).
+
+The reader uses [Mozilla PDF.js](https://github.com/mozilla/pdf.js) under Apache 2.0. See the [bundled notices](assets/pdfjs/LICENSE.txt) for the library, character maps, fonts and image decoders.
 
 Markdown uses the bundled [Marked](https://github.com/markedjs/marked) parser under the [MIT license](assets/marked-LICENSE.md). No separate installation is needed.
 
